@@ -1,4 +1,4 @@
-$root = "C:\Users\imrer\Documents\Validator\portfolio-website-v3"
+$root = $PSScriptRoot
 $port = 8994
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$port/")
@@ -10,6 +10,7 @@ $mime = @{
   ".svg"  = "image/svg+xml"
   ".png"  = "image/png"
   ".jpg"  = "image/jpeg"
+  ".webp" = "image/webp"
   ".md"   = "text/plain"
   ".mp4"  = "video/mp4"
 }

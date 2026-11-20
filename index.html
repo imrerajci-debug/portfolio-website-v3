@@ -1556,8 +1556,6 @@ h1, h2, h3{ text-wrap:balance; }
     });
   }
 
-  // Contact form — submits to the serverless function at /api/contact.
-  // The recipient address and all secrets stay server-side (see netlify/functions/contact.js).
   var footerClock = document.getElementById('footer-clock');
   if(footerClock){
     var updateClock = function(){
@@ -1586,6 +1584,8 @@ h1, h2, h3{ text-wrap:balance; }
     });
   }
 
+  // Contact form — no backend (the site is on GitHub Pages): it validates the
+  // fields, then opens the visitor's mail app with a pre-filled mailto: link.
   var contactForm = document.getElementById('contact-form');
   if(contactForm){
     var feedbackEl = document.getElementById('contact-feedback');

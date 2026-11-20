@@ -1,2 +1,4 @@
-# Local Netlify folder
-.netlify
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
