@@ -353,110 +353,74 @@
     loops.forEach(function (v) { vo.observe(v); });
   }
 
-  /* v11.10: two wire meshes breathe towards each other across the opening of the home page, drawn after the owner's
-     sketch of 17 Dec 2026 (an original drawing, not a copy of any site). The small sheet hangs in the top left corner:
-     its lower edge is a shallow bowl from the left edge up to the top edge. The large sheet fills the right side: its
-     edge falls from the top right and sweeps down to the left until it meets the bottom line. Both edges are clean arcs
-     with one smooth bend each (cubic Béziers fitted to the owner's strokes, the large one a little fuller so it sweeps
-     softly into the bottom line; owner, 18 Dec 2026: "az ív legyen lágyabb, gyönyörű ív"). Each sheet is
-     a grid of fine lines spanned between its curved edge and the sides it rests on (a Coons patch), drawn closer
-     together and a little darker towards the edge, so it reads as a sheet bending away. In one slow, even breath (9 s)
-     the small sheet grows out of its corner and the large one out of the bottom right corner, so the two edges come
-     towards each other and part again; they never touch. Every line stays a clean curve. One still frame with reduced
-     motion or data saving. It pauses while off screen or in a
-     hidden tab, draws at most 30 frames a second, and is decoration only (aria-hidden, no pointer events). */
+  /* v11.13: two wire sheets turn slowly in space across the opening of the home page (owner, 18 Dec 2026: "a háló ne
+     ilyen gumós legyen az animációban, hanem legyen mint a másik, csak kisebb, és forogjon is, mint azon az oldalon,
+     ahonnan néztük"). An original drawing. Both sheets are the same rigid net of fine lines on a saddle shaped surface
+     with a gentle wave: the large one on the right, a copy half its size in the top left corner, turned through its
+     middle (upside down and left to right). Each turns around its own upright axis, leaning slightly, seen in
+     perspective. The saddle looks the same after half a turn, so every 20 s the sheets go from a flat net to a folded
+     sweep and back; turned through the middle, they come towards each other and part again and never touch. Nearer
+     lines are a little darker and thicker. On mid sized screens the large sheet sits further right and is smaller, to
+     stay clear of the text. One still frame (the fold) with reduced motion or data saving. It pauses while off screen
+     or in a hidden tab, draws at most 30 frames a second, and is decoration only (aria-hidden, no pointer events). */
   var meshes = d.querySelectorAll("canvas.mesh");
   if (meshes.length && meshes[0].getContext) (function () {
     var cvs = [].slice.call(meshes), ctxs = cvs.map(function (c) { return c.getContext("2d"); }), still = reduce || saveData;
-    var W = 0, H = 0, dpr = 1, T = 2.25, raf = 0, prev = 0, last = 0, on = !hasIO, BR = 9, lay = null, CS = null, CL = null;
-    /* the two edges as cubic Béziers (start, two handles, end); x is a fraction of the opening's width, y of the height
-       of the drawing. The large edge leaves the top straight down and arrives at the bottom line along it. */
-    var SMALL = [[0, .2089], [.2031, .3921], [.3003, .4901], [.451, 0]];
-    var LARGE = [[.8616, 0], [.8616, .4935], [.6224, .7959], [.4879, .7959]];
-    var LAY = {   /* sy: how deep the small sheet's bowl reaches (of the height); lx: how much of the width the large sheet
-                     takes (narrower on mid sized screens, so its edge stays clear of the text); ly: the height at which its
-                     edge lands (1 = the bottom line; on phones it lands in the fade above the mission line, see main.css);
-                     n: lines per direction; a: ink of the lightest and darkest lines; k: how much each sheet grows */
-      wide:   {sy: 1, ly: 1, ns: 18, nl: 30, lw: .7, a: [.05, .3], k: [.16, .08]},
-      narrow: {sy: .55, ly: .6, lx: .85, ns: 14, nl: 22, lw: .55, a: [.045, .26], k: [.16, .08]}
+    var W = 0, H = 0, dpr = 1, T = 12, raf = 0, prev = 0, last = 0, on = !hasIO, lay = null;   /* T 12: it starts on the fold */
+    var PER = 40, M = 40, D = 4.2;   /* seconds per turn, points per line, distance of the eye (in sheet half heights) */
+    var LAY = {   /* x, y: where the large sheet turns (fractions of the opening); s: its half width (of the width); k: the
+                     small copy's size against it; sx, sy: where the small copy turns; n: lines each way; a: ink of the
+                     farthest and the nearest line; lw: line width */
+      wide:   {x: .85, y: .44, s: .24, k: .5, sx: .07, sy: .1, n: 30, a: [.05, .3], lw: .65},
+      narrow: {x: .9, y: .15, s: .4, k: .5, sx: .06, sy: .05, n: 22, a: [.05, .28], lw: .5}
     };
-    function curve(P, fx, fy, ox, oy, n, t0) {   /* the Bézier P (scaled, then moved) from t0 to 1, resampled to n points evenly
-                                                    along it; t0 below 0 continues the arc smoothly beyond its start */
-      var Q = P.map(function (p) { return [ox + p[0] * fx, oy + p[1] * fy]; }), raw = [], L = [0], i, j, t, u, a, b, c, e;
-      for (i = 0; i <= 256; i++) {
-        t = t0 + (1 - t0) * i / 256; u = 1 - t; a = u * u * u; b = 3 * u * u * t; c = 3 * u * t * t; e = t * t * t;
-        raw.push([a * Q[0][0] + b * Q[1][0] + c * Q[2][0] + e * Q[3][0], a * Q[0][1] + b * Q[1][1] + c * Q[2][1] + e * Q[3][1]]);
+    var BX = 1.5, BY = 1, KZ = 1, WV = .15;   /* the sheet: half width, half height, saddle depth, a gentle wave */
+    var px, py, pz, qx, qy, qz, lines = 0, big = {x: 0, y: 0, s: 0};
+    function plan() {   /* the sheet in its own space: n lines across and n along, M points each */
+      var n = lay.n, i, j, k = 0, a, b, u, v;
+      lines = 2 * n; px = new Float32Array(lines * M); py = new Float32Array(lines * M); pz = new Float32Array(lines * M);
+      qx = new Float32Array(lines * M); qy = new Float32Array(lines * M); qz = new Float32Array(lines * M);
+      for (i = 0; i < lines; i++) for (j = 0; j < M; j++, k++) {
+        a = -1 + 2 * (i % n) / (n - 1); b = -1 + 2 * j / (M - 1);
+        if (i < n) { u = a; v = b; } else { u = b; v = a; }
+        px[k] = BX * u; py[k] = BY * v; pz[k] = KZ * u * v + WV * Math.sin(2.2 * u) * Math.cos(1.6 * v);
       }
-      for (i = 1; i < raw.length; i++) L.push(L[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
-      var out = new Float32Array(2 * n);
-      for (i = 0, j = 0; i < n; i++) {
-        var s = L[L.length - 1] * i / (n - 1); while (j < L.length - 2 && L[j + 1] < s) j++;
-        var f = (s - L[j]) / (L[j + 1] - L[j] || 1);
-        out[2 * i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * f; out[2 * i + 1] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * f;
+    }
+    function shape() {   /* on mid sized screens the text runs wider, so the large sheet moves right and up and gets smaller */
+      lay = (w.innerWidth || W) < 600 ? LAY.narrow : LAY.wide; plan();
+      var m = lay === LAY.wide ? Math.max(0, Math.min(1, (1312 - W) / 760)) : 0;
+      big.x = lay.x + .07 * m; big.y = lay.y - .1 * m; big.s = lay.s - .05 * m;
+    }
+    function turn(t) {   /* turns the sheet to time t and projects it in perspective, in sheet units */
+      var th = 6.2832 * t / PER, pitch = -.42 + .1 * Math.sin(th * .5), roll = .38 + .08 * Math.sin(th * .75 + 1);
+      var cy = Math.cos(th), sy = Math.sin(th), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+      for (var k = 0; k < px.length; k++) {
+        var x = px[k], y = py[k], z = pz[k];
+        var x1 = x * cy + z * sy, z1 = z * cy - x * sy;      /* around the upright axis */
+        var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;    /* leaning back */
+        var f = D / (D - z2);
+        qx[k] = (x1 * cr - y2 * sr) * f; qy[k] = (x1 * sr + y2 * cr) * f; qz[k] = z2;   /* leaning sideways */
       }
-      return out;
     }
-    var o = [0, 0];
-    function at(C, u) {   /* point at u (0..1) along the curve, into o */
-      var m = C.length / 2 - 1, x = Math.max(0, Math.min(m, u * m)), k = Math.min(m - 1, x | 0), f = x - k;
-      o[0] = C[2 * k] + (C[2 * k + 2] - C[2 * k]) * f; o[1] = C[2 * k + 1] + (C[2 * k + 3] - C[2 * k + 1]) * f;
-    }
-    function shape() {   /* the two edges in canvas pixels for this size */
-      lay = (w.innerWidth || W) < 600 ? LAY.narrow : LAY.wide;   /* the same width as the phone fade in main.css */
-      var lx = lay.lx || Math.max(0.7, Math.min(1, 0.7 + 0.3 * (W - 704) / 608));
-      AY = H * lay.ly; XR = W * 1.25;
-      CS = curve(SMALL, W, H * lay.sy, 0, 0, 160, 0);
-      CL = curve(LARGE, W * lx, AY / .7959, W * (1 - lx), 0, 200, -0.12); plan();   /* the arc runs on above the top */
-    }
-    /* Each sheet is a Coons patch. Worked out for these sides it is short: the small sheet's point is
-       t * bowl(MU s) + s * bowl(1 - (1 - MU) t) - s t * bowl(MU), between the corner of the canvas, the top edge, the
-       left edge and the bowl; the large sheet's point lies between its edge at t and a straight right side outside the
-       canvas, (1 - s) * edge(t) + s * side(t). Both are grown from their own corner (ks, kl): the small one from the top
-       left, the large one from the right end of the line its edge lands on (AY). */
-    var ks = 1, kl = 1, MU = 0.42, XR = 0, AY = 0, ax = 0, ly = 0, mx = 0, my = 0, e0y = 0, e1y = 0, lines = [];
-    function ptSmall(s, t, out) {
-      at(CS, MU * s); var tx = o[0], ty = o[1];
-      at(CS, 1 - (1 - MU) * t);
-      out[0] = ks * (t * tx + s * o[0] - s * t * mx); out[1] = ks * (t * ty + s * o[1] - s * t * my);
-    }
-    function ptLarge(s, t, out) {
-      at(CL, t); var x = W + kl * (o[0] - W), y = AY + kl * (o[1] - AY);
-      out[0] = (1 - s) * x + s * XR; out[1] = (1 - s) * y + s * (e0y + t * (e1y - e0y));
-    }
-    function plan() {   /* which lines each sheet draws, and how dark: closer together and darker towards the edge */
-      var i, u, ns = lay.ns, nl = lay.nl, t0 = 0, t1 = 1, m = CL.length / 2;
-      lines = [[], []];
-      for (i = 1; i <= ns; i++) {
-        u = 1 - Math.pow(1 - i / ns, 1.45);
-        lines[1].push({d: 0, u: u, e: u}, {d: 1, u: u, e: u});
-      }
-      for (i = 0; i < m; i++) if (CL[2 * i + 1] < 0) t0 = i / (m - 1); else break;     /* the part of the edge inside the canvas */
-      for (i = m - 1; i >= 0; i--) if (CL[2 * i + 1] > AY) t1 = i / (m - 1); else break;
-      for (i = 0; i < nl; i++) { u = Math.pow(i / nl, 1.35); lines[0].push({d: 0, u: u, e: 1 - u}); }
-      for (i = 1; i < nl; i++) { u = t0 - 0.04 + (t1 - t0 + 0.08) * Math.pow(i / nl, 1.15); lines[0].push({d: 1, u: u, e: 0.42}); }
-    }
-    var pt = [0, 0];
-    function grid(ctx, list, f) {
-      var i, j, m = 72, L, s, t, v;
-      for (i = 0; i < list.length; i++) {
-        L = list[i]; ctx.beginPath();
-        for (j = 0; j <= m; j++) {
-          v = j / m; s = L.d ? v : L.u; t = L.d ? L.u : v;
-          f(s, t, pt); if (j) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]);
+    function sheet(ctx, cx, cy, sc) {   /* a negative sc draws the copy turned through its middle */
+      var a0 = lay.a[0], a1 = lay.a[1], i, j, k, zs, e;
+      for (i = 0; i < lines; i++) {
+        ctx.beginPath(); zs = 0;
+        for (j = 0, k = i * M; j < M; j++, k++) {
+          zs += qz[k];
+          if (j) ctx.lineTo(cx + qx[k] * sc, cy + qy[k] * sc); else ctx.moveTo(cx + qx[k] * sc, cy + qy[k] * sc);
         }
-        ctx.globalAlpha = lay.a[0] + (lay.a[1] - lay.a[0]) * Math.pow(L.e, 1.4); ctx.lineWidth = lay.lw * (0.8 + 0.4 * L.e); ctx.stroke();
+        e = Math.max(0, Math.min(1, (zs / M + 1.3) / 2.6));   /* 0 far, 1 near */
+        ctx.globalAlpha = a0 + (a1 - a0) * Math.pow(e, 1.4); ctx.lineWidth = lay.lw * (.8 + .4 * e); ctx.stroke();
       }
     }
-    function breath(t) { return 0.5 - 0.5 * Math.cos(6.2832 * t / BR); }   /* 0 apart, 1 closest; even and smooth */
     function draw(t) {
-      var b = breath(t);
-      ks = 1 + lay.k[0] * (2 * b - 1); kl = 1 + lay.k[1] * (2 * b - 1);
-      ax = CS[CS.length - 2]; ly = CS[1]; at(CS, MU); mx = o[0]; my = o[1];
-      at(CL, 0); e0y = AY + kl * (o[1] - AY); at(CL, 1); e1y = AY + kl * (o[1] - AY);
+      turn(t);
+      var sc = big.s * W / BX;
       for (var i = 0; i < ctxs.length && i < 2; i++) {
         var ctx = ctxs[i]; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
         ctx.strokeStyle = "rgb(16,31,50)"; ctx.lineJoin = "round";
-        grid(ctx, lines[i], i ? ptSmall : ptLarge);
+        if (i) sheet(ctx, lay.sx * W, lay.sy * H, -sc * lay.k); else sheet(ctx, big.x * W, big.y * H, sc);
         ctx.globalAlpha = 1;
       }
     }
