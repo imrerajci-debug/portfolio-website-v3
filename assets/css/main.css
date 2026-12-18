@@ -41,6 +41,11 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(var(--head) + 16px)}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--f-body)/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-wrap:break-word}
+/* v11.12 the page never moves sideways: nothing inside it (or added to it by a browser extension) may make it wider than
+   the screen. clip on body cuts only what lies beyond the screen and keeps the sticky header working; position makes
+   body the frame of absolutely placed elements too, so they are cut as well */
+html{overflow-x:hidden}
+body{position:relative;overflow-x:clip}
 img,svg,video{display:block;max-width:100%;height:auto}
 h1,h2,h3,h4,p,ul,ol,dl,dd,figure,blockquote{margin:0}
 ul,ol{padding:0;list-style:none}
