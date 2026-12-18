@@ -377,6 +377,12 @@ main:focus{outline:none}
 .fig .cap{max-width:68ch}
 .fig--narrow{max-width:720px}
 .fig--mid{max-width:960px}
+/* v11.11 getdeluve: the same state on a wide screen and on a phone, phone first on small screens */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) clamp(180px,19vw,272px);align-items:center;gap:clamp(24px,3.4vw,48px);padding:32px 24px}
+@media (min-width:1024px){.pair{padding:48px}}
+.pair > .web{grid-column:1;grid-row:1}
+.pair > .screen{grid-column:2;grid-row:1}
+@media (max-width:767px){.pair{grid-template-columns:minmax(0,1fr);justify-items:center}.pair > .screen{grid-column:1;width:min(100%,300px)}.pair > .web{grid-row:2}}
 .fig__svg{position:relative;aspect-ratio:4/3}
 .ch__body .frame{aspect-ratio:16/10}
 
