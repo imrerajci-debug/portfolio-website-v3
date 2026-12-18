@@ -1,290 +1,119 @@
-# Design system
+# Design system (v8)
 
-A single, coherent visual language for Imre Rajci's UX/UI portfolio. This
-document is the source of truth for anyone (human or AI) extending the site.
-It describes the tokens and components already implemented in the project —
-it does not describe an aspirational future state.
+The work is the content: large product visuals, little text, one action per stage. One grotesk typeface,
+the owner's logo (navy shape, red dot) and real interfaces in rounded panels. The homepage is a portfolio,
+not a CV: no availability, no years of experience and no CV buttons in the opening. All tokens live at the
+top of `assets/css/main.css`.
 
-## How the system is implemented
-
-The project is static, hand-authored HTML — no framework, no build step, no
-bundler. There is therefore no single shared stylesheet: every page
-(`index.html`, `hertz-minilease.html`, etc., plus the three files in
-`legacy/`) is self-contained with its own inline `<style>` block. To keep
-one coherent system across 10 files without a build process, **the exact
-same `:root` token block is duplicated at the top of every file's
-stylesheet**. This is the project's existing architecture (established
-before this design-system pass) and this update works within it rather than
-replacing it with a bundler or a component library.
-
-**Rule for future changes:** any token change must be applied to the
-`:root` block in all 10 files identically. Component styles should always
-read `var(--token-name)` — never a raw hex value, a raw pixel spacing
-number, or a duplicate local token — so a future token change only has to
-happen once per file, not once per selector.
-
-## 1. Brand principles
-
-- Experienced and confident, not loud.
-- Warm and approachable — brown ink and pastels, never cold grey or pure
-  black.
-- Editorial and design-led: generous white space, strong typography,
-  restrained color.
-- Modern but not trendy: no glassmorphism, no gradients, no neon.
-- Playful only in small, controlled details (a hand-drawn brush accent
-  under a heading, a shimmering skeleton placeholder) — never in navigation,
-  data, or anything load-bearing.
-- Accessible by default: every color pairing in this system meets WCAG AA
-  (verified below), focus states are always visible, motion always respects
-  `prefers-reduced-motion`.
-
-## 2. Color system
-
-### Primitives
-
-```css
---brand-brown-500: #5C4432;  /* primary ink */
---brand-brown-600: #493526;  /* hover */
---brand-brown-700: #3F2D20;  /* active/pressed */
---brand-brown-400: #6A5140;  /* muted secondary text */
-
---brand-mint:   #91D2C0;
---brand-yellow: #FCE795;
---brand-peach:  #FED28A;
---brand-sky:    #96C9EC;
---brand-blush:  #E5BCD9;
-
---brand-success: #256B57;
---brand-error:   #A13D32;
-```
-
-### Semantic roles (what components should actually use)
+## Colour
 
 | Token | Value | Use |
-|---|---|---|
-| `--color-canvas` | `#FFFFFF` | Page background |
-| `--color-surface-warm` / `--color-surface` | `#FFF8F0` | Cards, form fields, media placeholders |
-| `--color-ink` | `#5C4432` | Primary text, headings, icons, primary buttons |
-| `--color-ink-hover` | `#493526` | Hover state on ink-colored controls |
-| `--color-ink-active` | `#3F2D20` | Pressed/active state |
-| `--color-ink-muted` | `#6A5140` | Secondary text on white/warm surfaces only |
-| `--color-ink-fixed` | `#5C4432` | Header/nav text — stays ink-colored on the mint header regardless of light/dark mode |
-| `--color-mint` | `#91D2C0` | Primary recurring brand accent (header, Hertz project, closing CTA) |
-| `--color-yellow` / `--color-peach` / `--color-sky` / `--color-blush` | pastels | One per project/section — see mapping below |
-| `--color-success` | `#256B57` | Form success feedback only |
-| `--color-error` | `#A13D32` | Form error feedback only |
-| `--border-color` | `rgba(ink, 0.22)` | Default hairline borders |
-| `--border-color-strong` | `rgba(ink, 0.38)` | Hover/focus/emphasized borders |
-| `--shadow-color` | `rgba(ink, 0.12)` | The only shadow color used anywhere |
+| --- | --- | --- |
+| `--brand-background` (`--bg`) | `#F5F5F3` | Page background |
+| `--brand-navy` (`--ink`) | `#101F32` | Text, logo shape, UI controls, the contact section (15.2:1 on `--bg`) |
+| `--brand-red` | `#E30613` | The logo dot, everywhere and in the favicon. Never small text (4.5:1 only). |
+| `--red-ink` | `#C4000B` | Selected interaction details only: focus ring, the current chapter dot, link underline on hover, the loop arrow in the Double Diamond (5.7:1) |
+| `--ink-2` | `#4A5666` | The one secondary grey: captions, labels, teasers (6.8:1 on `--bg`, 7.5:1 on white) |
+| `--paper` | `#FFFFFF` | Surfaces that need to lift |
+| `--on-ink`, `--on-ink-2` | `#F5F5F3`, `#AEB7C3` | Text on navy (15.2:1 and 8.2:1) |
+| `--line`, `--line-2`, `--field` | `#D9DCDB`, `#B8BEC4`, `#E8E9E4` | Hairlines, control borders, neutral image backgrounds |
+| `--gd`, `--gb`, `--hz` | `#DCE3EA`, `#F2DEDA`, `#E7E3D9` | Project panels behind artwork only |
 
-### Contrast — verified
+Red is not an availability signal and not a decoration: no extra red dots in sections.
 
-All pairings below were checked against WCAG 2.1 contrast math (not
-estimated):
+### The logo
 
-| Pairing | Ratio | Passes |
-|---|---|---|
-| Ink on white | 9.02:1 | AAA |
-| Ink on warm off-white | 8.56:1 | AAA |
-| Ink on mint | 5.23:1 | AA |
-| Ink on yellow | 7.30:1 | AAA |
-| Ink on peach | 6.36:1 | AA |
-| Ink on sky | 5.10:1 | AA |
-| Ink on blush | 5.38:1 | AA |
-| Ink-muted on white | 7.33:1 | AAA |
+`<svg class="logo">` holds the original path (`.logo__shape`) and the original circle (`.logo__dot`), coloured
+separately by `--brand-navy` and `--brand-red`, never by `currentColor`. On navy the shape turns off-white and
+the dot stays red. The dot hops once when the name is hovered or focused, and drops in once when the contact
+section comes into view. The favicon uses the same geometry with a red dot.
 
-Every pastel in the system is safe as a **background with ink text on
-top** — never the reverse (no white/light text on a pastel background).
+## Type
 
-### Distribution
+One self-hosted family: **Rubik** (SIL Open Font License), the typeface of the owner's CV, variable weight 300 to 700, Latin subset.
 
-White / warm off-white dominate (roughly 75% of any page). Mint or one
-section-specific pastel covers accents, tags, and section backgrounds
-(15–25%). Secondary accents (peach/sky/blush) never exceed a handful of
-elements on a page.
+Weights (since v11.7, matched by stem thickness to the earlier Instrument Sans design, so the hierarchy stays as approved):
+running text 400 (Rubik Regular, as on the CV), links, labels and the homepage headline 430, headings 500 and 600,
+the large light sentence on the homepage cards 360.
 
-### Project accent mapping (existing, preserved — not reshuffled)
+| Token | Size | Use |
+| --- | --- | --- |
+| `--f-hero` | `clamp(52px, 8vw, 150px)` | Case study H1 (getdeluve: `clamp(52px, 6.4vw, 124px)` in its split head) |
+| `--f-h1` | `clamp(32px, 3.3vw, 64px)` | Homepage opening |
+| `--f-h2` | `clamp(30px, 3.2vw, 60px)` | Section and chapter titles |
+| `--f-h3` | `clamp(21px, 1.6vw, 28px)` | Card titles, decision titles |
+| `--f-lede` | `clamp(21px, 1.75vw, 32px)` | One-sentence statements under titles |
+| `--f-body`, `--f-small`, `--f-label` | `17-20px`, `15-17px`, `13-15px` | Body, captions, labels (labels weight 430) |
 
-This mapping already existed before this pass (visible in each project's
-`theme-color` meta tag and hero brush accent) and has been kept as-is,
-per the instruction to preserve intentional existing mappings:
+Character limits (no CSS truncation): homepage headline 75, supporting line 85, project title 30, teaser 85,
+metadata 35, About teaser 140, expanded About 450, contact heading 40, call to action 24, nav label 12.
+Case studies: lede 120, section heading 65, section teaser 160, finding 120, decision summary 160,
+caption 100, expanded block 500.
 
-| Project | Accent |
-|---|---|
-| Hertz MiniLease | Mint |
-| Dentist Finder | Yellow |
-| Goldbach KMU | Sky (was "blue", now mapped to the canonical sky token) |
-| Motion & Interaction Design | Blush |
-| Visual Campaigns | Peach |
+## Space and grid
 
-## 3. Typography
+- Content width 88 to 94% of the window (`--pad: max(20px, 4vw)`), at most 1880 px.
+- Header 60 px, 72 px from 1024 px.
+- Homepage opening from 1024 px: 38% text, 62% product visual, filling the first screen.
+- Case study chapters from 1200 px: a sticky chapter rail on the left, content on the right.
 
-Single family throughout — **Rubik** — already loaded via Google Fonts, no
-new font dependency added. `--font-display` and `--font-body` are the same
-family today; kept as two separate tokens so a future display face can be
-swapped in without touching every component. There is no handwritten
-typeface loaded; the site's "handwritten" moments (the brush-stroke accent
-under headings) are hand-drawn PNG/SVG assets, not a font — `--font-handwritten`
-exists as a token for consistency but currently resolves to the same family.
+## Components
 
-```css
---text-display: clamp(3rem, 6vw, 5.5rem);
---text-h1:      clamp(2.5rem, 5vw, 4.5rem);
---text-h2:      clamp(2rem, 4vw, 3.5rem);
---text-h3:      clamp(1.5rem, 2.5vw, 2rem);
---text-body-lg: 1.125rem;
---text-body:    1rem;
---text-small:   0.875rem;
---text-eyebrow: 0.75rem;
-```
+| Component | Class | Notes |
+| --- | --- | --- |
+| Header | `.head` | Logo and name left; Work and About right. No buttons. |
+| Opening | `.intro`, `.ft`, `.vis` | Headline and one supporting sentence, then "Currently building / getdeluve / one line / View case study" with the film. The visual link is a duplicate and hidden from assistive tech. |
+| Film | `.film`, `.phone`, `.film__btn` | Poster first (AVIF/WebP), video fetched after load, near the viewport, in one size and one format. Pause/Play button outside any link. |
+| Project card | `.card` | One visual, title, one line, metadata, arrow. The whole card is one link. Hover or keyboard focus shows a second state (the project's structure) at the same size. |
+| More work | `details.more.dis` | One disclosure with the two creative pages. |
+| Disclosure | `details.dis` | Native details/summary with a +/− mark. Used for optional depth only. |
+| Contact | `.contact` | Navy section: logo, heading, email with Copy button, LinkedIn, CV. Copy writes to the clipboard only on click and confirms in a live region. |
+| Chapter rail | `.rail` | Overview, Research, Approach, Decisions, Outcome. The current chapter gets `aria-current="location"` and a small red dot. |
+| Decision | `.dec` + `.cmp` | Title, summary, then Evidence, Change, Trade-off, Status. The visual is a version switch (`aria-pressed`, announced); without JavaScript all versions show side by side. |
+| Image viewer | `a[data-zoom]` + `dialog.viewer` | Opens a larger image with its caption; Escape, the Close button or the backdrop close it; focus returns to the image. |
+| Website toggle | `[data-toggle]` | Goldbach: switches between the page and its structure diagram at the same size. |
+| Journey highlight | `[data-hl]` | Hertz: Both / Private / Business dims the other group in the diagram and announces the selection. |
+| Framed website | `.frame` | Client screenshots in a fixed 16:10 panel, opened in full in the viewer. |
+| Next project | `.cend` | One large link to the next case study with its picture, plus "get in touch". |
+| Footer | `.foot` | © 2026 Imre Rajci · Privacy |
 
-Rules: display/heading weight 700, tight line-height (~1.0–1.15); body text
-16px minimum with 1.55–1.65 line-height; eyebrows are uppercase, 700 weight,
-`0.12em` letter-spacing; buttons/nav/labels use sentence case, never
-all-caps for anything long.
+## Icons
 
-**Scope note:** the new fluid scale above is wired into every newly
-refactored component (contact form, and any component touched in this
-pass). Retrofitting every existing heading across all 10
-case-study files to the new `--text-*` tokens (each file currently has its
-own hand-tuned `clamp()` per heading, hundreds of them) was out of scope
-for this pass — see the exceptions list in the completion report.
+One hand-drawn set on a 24 px grid (`icon(name)` in the generator), stroke 1.5, round caps and joins,
+`currentColor`. Sizes 16, 20 (default) and 24 px. Always `aria-hidden`, next to a text label.
 
-## 4. Spacing
+## Motion
 
-The project's existing t-shirt scale is the source of truth (already a
-clean 4px rhythm) — kept rather than renamed, to avoid a blind
-find-and-replace across hundreds of existing usages:
+- Durations 140, 240, 380, 600, 900 ms; easing `cubic-bezier(0.22, 1, 0.36, 1)`.
+- The getdeluve film: a 20.6 s presentation recording of the working pilot, seamless loop.
+- Cross-document View Transitions between a project card and its case study hero.
+- Parallax only from 1024 px, only with `animation-timeline: view()`: the film travels 12 px, the extracted
+  price card 26 px. No scroll hijacking or locking.
+- Sections fade up once. No loading screen, no custom cursor, no carousel.
+- `prefers-reduced-motion: reduce` turns off autoplay, parallax, view transitions, smooth scrolling and reveals.
+  Data saving turns off autoplay.
 
-```css
---space-3xs: 4px;   --space-2xs: 8px;   --space-xs: 12px;  --space-sm: 16px;
---space-md: 24px;   --space-lg: 40px;   --space-xl: 64px;  --space-2xl: 96px;
---space-3xl: 128px;
-```
+## Images
 
-Numeric aliases were added on top so either naming works in new code:
+- getdeluve screens and the film are read-only captures of the working pilot of 15 December 2026 in a
+  portfolio-only presentation mode (Emergency entry hidden in the recording browser; the application was not
+  changed). Earlier states come from the build of 7 November 2026 and keep their date.
+- Practice photo slots show photos of dental practices; names, ratings, prices and addresses are the pilot's
+  own records.
+- Client work uses authentic material only. Diagrams that explain client work say they are reconstructions.
+- No portrait or personal photograph anywhere.
 
-```css
---space-1: var(--space-3xs);  --space-2: var(--space-2xs);
---space-3: var(--space-xs);   --space-4: var(--space-sm);
---space-6: var(--space-md);   --space-8: 32px;
---space-12: var(--space-lg);  --space-16: var(--space-xl);
---space-24: var(--space-2xl); --space-32: var(--space-3xl);
+## Accessibility rules
 
---section-space-sm: clamp(3rem, 7vw, 5rem);
---section-space-md: clamp(4rem, 9vw, 7rem);
---section-space-lg: clamp(5rem, 12vw, 9rem);
-```
+- WCAG 2.2 AA. One H1 per page, headings in order, landmarks, a skip link first.
+- Focus ring 2 px `--red-ink`, 3 px offset. Targets at least 24 × 24 px.
+- No nested interactive elements: the film button sits beside the visual link, not inside it.
+- Every product screen has an alt text with what it shows and its date.
 
-## 5. Layout and containers
+## Content rules
 
-```css
---content-width: 980px;       /* existing default container — most pages */
---container-wide: 1280px;
---container-default: 980px;
---container-reading: 680px;   /* long-form case-study copy */
-```
-
-Mobile-first, no horizontal scroll at any target width (verified at 375,
-768, 1024, 1440 — see completion report). Two-column sections (hero,
-contact) stack to one column at 800–900px depending on the section.
-
-## 6. Radius, borders, shadow
-
-```css
---radius-sm: 8px;         /* small elements, tags */
---radius-control: 14px;   /* inputs, compact controls */
---radius-card: 24px;      /* cards, media frames */
---radius-section: 32px;   /* large colored sections */
---radius-pill: 999px;     /* buttons */
-```
-
-Borders are always 1px, warm-brown, translucent (`--border-color` /
-`--border-color-strong` on hover/focus) — never cold grey. Shadows use
-`--shadow-color` only, kept soft (no more than one shadow level is used
-anywhere: `0 20px 40px var(--shadow-color)` on the contact card).
-
-## 7. Motion
-
-```css
---duration-fast: 120ms;    --duration-normal: 180ms;   --duration-slow: 280ms;
---ease-standard: cubic-bezier(0.2, 0, 0, 1);
---ease-enter:    cubic-bezier(0.22, 1, 0.36, 1);
-```
-
-Hover moves at most 2px, never scales or tilts. All decorative motion
-(scroll-reveal, drift effects, shimmer) already respects
-`prefers-reduced-motion: reduce` — this was true before this pass and
-remains true.
-
-## 8. Components (current state)
-
-- **Header/nav** — mint background, ink text/logo (fixed regardless of
-  dark mode), underline reveals left-to-right, dropdown submenu, hamburger
-  on mobile with full keyboard support.
-- **Buttons** — primary (`--color-ink` fill, `--color-surface-warm` text,
-  hover `--color-ink-hover`, active `--color-ink-active`, min 48–52px
-  height) and the outline "negative" CTA style (ink border/text, fills on
-  hover). Both used consistently for the hero CTA, header CTA area, and
-  contact-form submit.
-- **Tags/chips** — pastel-tinted pills, one accent color per project,
-  brown text, used sparingly for role/discipline metadata.
-- **Contact form** (`.connect*`) — fully refactored in this pass to read
-  only global semantic tokens (no local duplicate color variables left).
-  Two-column editorial layout, off-white card, 52px controls, visible
-  labels, honeypot field, `aria-live` feedback region. See the section
-  below for the backend/security architecture (unchanged by this pass).
-- **Focus ring** — global `outline: 3px solid var(--color-ink)` with
-  `outline-offset: 2px`, applied via `:focus-visible` everywhere. Changed
-  in this pass from mint (5.2:1 borderline on white, and low-contrast on
-  some backgrounds) to ink (9:1+ on every surface in the system) —
-  outlines are never removed without this replacement in place.
-
-## 9. Accessibility checklist (status)
-
-- [x] Skip-to-content link on every page
-- [x] Semantic `<main>` landmark
-- [x] Logical heading order (not re-audited line-by-line in this pass —
-      see exceptions)
-- [x] Keyboard-accessible nav, dropdown, and hamburger menu
-- [x] Visible, on-brand focus ring everywhere (`:focus-visible`, ink color)
-- [x] 44×44px+ touch targets on nav links, hamburger, buttons
-- [x] Real `<label>` elements on every form field (no placeholder-only
-      labels)
-- [x] `aria-live="polite"` region for contact-form feedback
-- [x] `prefers-reduced-motion` respected everywhere motion exists
-- [x] Color contrast verified (table above) — no text-only-by-color
-      distinctions
-- [x] Dark mode (`prefers-color-scheme`) still coherent after the ink
-      color change
-
-## 10. Do / don't
-
-**Do**
-- Read `var(--color-ink)`, `var(--space-md)`, `var(--radius-card)`, etc.
-  Never hardcode a hex, px, or shadow value in a new component.
-- Reuse `--radius-card` for anything that reads as a "card"; `--radius-section`
-  only for full-width colored bands like the contact section.
-- Keep one dominant pastel per section/project.
-- Add any new token to the `:root` block in **all 10 files**, identically.
-
-**Don't**
-- Don't invent a new one-off spacing, radius, or color value.
-- Don't put white/light text on a pastel background.
-- Don't add a second styling system, framework, or component library.
-- Don't remove a focus outline without an equally visible replacement.
-- Don't recolor client logos, screenshots, or the portrait photo.
-
-## 11. Adding a new component without breaking consistency
-
-1. Check this document for an existing token that already fits.
-2. If none fits, ask whether the need is real or one-off; most needs map
-   onto the existing scales.
-3. If a genuinely new token is required, add it to the `:root` block in
-   all 10 HTML files (search for `/* ---- Motion ---- */` or the relevant
-   section comment to find the right place) and document it here.
-4. Build the component using only `var(--token)` references.
-5. Check it against the contrast table above if it introduces a new color
-   pairing.
-6. Test at 375 / 768 / 1024 / 1440px and with `prefers-reduced-motion:
-   reduce` before considering it done.
+- One primary place for each piece of information. The CV owns history, qualifications, languages,
+  certifications, tools, personal details and the PDF.
+- Claims only with evidence; results name their scope. Untested changes say so.
+- Never present an old interface as current, and never write "replaced" without evidence.
+- Personal and employment details stay on the CV and are not repeated on other pages.

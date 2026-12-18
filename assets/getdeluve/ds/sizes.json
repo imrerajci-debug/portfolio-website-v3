@@ -1,0 +1,254 @@
+{
+"filter-chip-off": {
+"css": [
+122,
+64
+],
+"widths": [
+122,
+244
+],
+"px": [
+366,
+192
+]
+},
+"filter-chip-on": {
+"css": [
+123,
+64
+],
+"widths": [
+123,
+246
+],
+"px": [
+369,
+192
+]
+},
+"map-marker-active": {
+"css": [
+204,
+84
+],
+"widths": [
+204,
+408
+],
+"px": [
+612,
+252
+]
+},
+"map-marker-default": {
+"css": [
+204,
+84
+],
+"widths": [
+204,
+408
+],
+"px": [
+612,
+252
+]
+},
+"price-status-complete": {
+"css": [
+222,
+237
+],
+"widths": [
+222,
+444
+],
+"px": [
+666,
+711
+]
+},
+"price-status-incomplete": {
+"css": [
+222,
+274
+],
+"widths": [
+222,
+444
+],
+"px": [
+666,
+822
+]
+},
+"price-status-neutral": {
+"css": [
+222,
+206
+],
+"widths": [
+222,
+444
+],
+"px": [
+666,
+618
+]
+},
+"primary-button-default": {
+"css": [
+380,
+79
+],
+"widths": [
+380,
+760
+],
+"px": [
+1140,
+237
+]
+},
+"primary-button-focus": {
+"css": [
+380,
+79
+],
+"widths": [
+380,
+760
+],
+"px": [
+1140,
+237
+]
+},
+"primary-button-hover": {
+"css": [
+380,
+79
+],
+"widths": [
+380,
+760
+],
+"px": [
+1140,
+237
+]
+},
+"rating-badge-good": {
+"css": [
+142,
+52
+],
+"widths": [
+142,
+284
+],
+"px": [
+426,
+156
+]
+},
+"rating-badge-very-good": {
+"css": [
+183,
+52
+],
+"widths": [
+183,
+366
+],
+"px": [
+549,
+156
+]
+},
+"result-card-default": {
+"css": [
+390,
+319
+],
+"widths": [
+390,
+780
+],
+"px": [
+1170,
+957
+]
+},
+"result-card-selected-map": {
+"css": [
+390,
+230
+],
+"widths": [
+390,
+780
+],
+"px": [
+1170,
+690
+]
+},
+"search-field-empty": {
+"css": [
+390,
+136
+],
+"widths": [
+390,
+780
+],
+"px": [
+1170,
+408
+]
+},
+"search-field-focused": {
+"css": [
+390,
+151
+],
+"widths": [
+390,
+780
+],
+"px": [
+1170,
+453
+]
+},
+"search-field-typed-suggestions": {
+"css": [
+390,
+417
+],
+"widths": [
+390,
+780
+],
+"px": [
+1170,
+1250
+]
+},
+"type-specimen-profile": {
+"css": [
+358,
+262
+],
+"widths": [
+358,
+716
+],
+"px": [
+1074,
+786
+]
+}
+}

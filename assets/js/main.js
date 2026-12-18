@@ -1,0 +1,480 @@
+/* Imre Rajci portfolio, v11: small enhancements. Every page works without this file. */
+(function () {
+  "use strict";
+  var d = document, w = window;
+  var mq = function (q) { return w.matchMedia ? w.matchMedia(q).matches : false; };
+  var reduce = mq("(prefers-reduced-motion: reduce)");
+  var saveData = !!(navigator.connection && navigator.connection.saveData);
+  var hasIO = "IntersectionObserver" in w;
+
+  /* Header: a hairline once the page scrolls */
+  var head = d.querySelector(".head");
+  if (head) {
+    var onScroll = function () { head.classList.toggle("is-scrolled", w.scrollY > 8); };
+    w.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  /* Copy the email address only when asked, with a spoken and visible confirmation */
+  d.querySelectorAll("[data-copy]").forEach(function (btn) {
+    var status = d.getElementById(btn.getAttribute("aria-describedby") || "");
+    var label = btn.innerHTML;
+    btn.addEventListener("click", function () {
+      var text = btn.getAttribute("data-copy");
+      var done = function (ok) {
+        if (status) status.textContent = ok ? "Email address copied. It is " + text + "." : "Copying did not work. The address is " + text + ".";
+        if (ok) {
+          btn.setAttribute("data-done", "");
+          btn.lastElementChild.textContent = "Copied";
+          setTimeout(function () { btn.removeAttribute("data-done"); btn.innerHTML = label; }, 2400);
+        }
+      };
+      if (navigator.clipboard && w.isSecureContext) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      } else {
+        var t = d.createElement("textarea");
+        t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+        d.body.appendChild(t); t.select();
+        var ok = false;
+        try { ok = d.execCommand("copy"); } catch (e) { ok = false; }
+        d.body.removeChild(t); btn.focus();
+        done(ok);
+      }
+    });
+  });
+
+  /* Reveal on scroll ([data-rv] fades in, [data-in] only gets the class) */
+  var rv = d.querySelectorAll("[data-rv],[data-in]");
+  if (rv.length) {
+    if (reduce || !hasIO) {
+      rv.forEach(function (el) { el.classList.add("is-in"); });
+    } else {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); } });
+      }, { rootMargin: "0px 0px -12% 0px" });
+      rv.forEach(function (el) { io.observe(el); });
+    }
+  }
+
+  /* Films. The poster is the first frame and is always there; the video is fetched after the page has loaded and only
+     when it is needed, in the size that suits the screen (AV1 where the browser decodes it, otherwise H.264). */
+  var PAUSE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.2"/></svg>';
+  var PLAY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>';
+  var av1 = false;
+  try { av1 = d.createElement("video").canPlayType('video/mp4; codecs="av01.0.05M.08"') === "probably"; } catch (e) { av1 = false; }
+  var Film = function (root) {
+    var scr = root.querySelector(".dev__scr");
+    this.scr = scr; this.v = scr ? scr.querySelector("video") : null; this.loaded = false;
+    var self = this;
+    if (this.v) {
+      this.v.muted = true;
+      this.v.addEventListener("playing", function () { scr.classList.add("is-ready"); });
+    }
+    this.dur = this.v ? parseFloat(this.v.getAttribute("data-dur")) || 15 : 15;
+    this.failed = false;
+    if (this.v) this.v.addEventListener("error", function () { self.failed = true; }, true);
+  };
+  Film.prototype.src = function () {
+    var v = this.v, ws = (v.getAttribute("data-w") || "").split(" ").map(Number).filter(Boolean);
+    var px = this.scr.getBoundingClientRect().width * (w.devicePixelRatio || 1), pick = ws[ws.length - 1];
+    for (var i = 0; i < ws.length; i++) { if (ws[i] >= px - 1) { pick = ws[i]; break; } }   // never upscale a film
+    return v.getAttribute("data-src") + "-" + pick + (av1 && v.hasAttribute("data-av1") ? ".av1" : "") + ".mp4";
+  };
+  Film.prototype.load = function () {
+    if (this.loaded || !this.v) return;
+    this.loaded = true; this.v.src = this.src(); this.v.preload = "auto";
+  };
+  Film.prototype.play = function () {
+    if (!this.v) return;
+    this.load();
+    var p = this.v.play(); if (p && p.catch) p.catch(function () {});
+  };
+  Film.prototype.pause = function () { if (this.v && !this.v.paused) this.v.pause(); };
+  Film.prototype.rewind = function () {
+    if (!this.v || !this.loaded) return;
+    try { this.v.currentTime = 0; } catch (e) {}
+  };
+
+  /* A single film (case study head): plays while visible, pauses off screen and in hidden tabs, never starts by itself
+     with reduced motion or data saving, and the visitor's pause is kept. */
+  d.querySelectorAll("[data-film-box]").forEach(function (box) {
+    var f = new Film(box), btn = box.querySelector(".film__btn");
+    if (!f.v || !btn) return;
+    var wanted = !reduce && !saveData && hasIO, visible = !hasIO, pageReady = d.readyState === "complete";
+    f.v.loop = true;
+    var setBtn = function (playing) {
+      btn.innerHTML = (playing ? PAUSE : PLAY) + "<span>" + (playing ? "Pause" : "Play") + "</span>";
+      btn.setAttribute("aria-label", (playing ? "Pause" : "Play") + " the film");
+    };
+    var sync = function () {
+      if (wanted && visible && !d.hidden && pageReady) f.play(); else f.pause();
+    };
+    f.v.addEventListener("playing", function () { setBtn(true); });
+    f.v.addEventListener("pause", function () { setBtn(false); });
+    btn.hidden = false; setBtn(false);
+    btn.addEventListener("click", function () { wanted = f.v.paused; pageReady = true; sync(); });
+    if (hasIO) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; sync(); }, { threshold: 0.2 }).observe(box);
+    d.addEventListener("visibilitychange", sync);
+    if (!pageReady) w.addEventListener("load", function () { pageReady = true; setTimeout(sync, 150); }); else sync();
+  });
+
+  /* Project cards on the home page. Each card shows its poster first. Only the film of the card that is most in view
+     loads and plays, so only one film loads at a time: a film that is still loading stops when its card is no longer
+     the main one. Nothing starts by itself with reduced motion or data saving; there a film plays only when its own
+     play button is pressed. Pausing stops the films that start by themselves, for the rest of the visit. */
+  var cards = [].slice.call(d.querySelectorAll("[data-card]"));
+  if (cards.length) (function () {
+    var KEY2 = "ir-films-paused";
+    var films = cards.map(function (c) { return new Film(c); });
+    var vis = cards.map(function (c) { return c.querySelector(".card__vis"); });
+    var btns = cards.map(function (c) { return c.querySelector(".card__pp"); });
+    var ratio = cards.map(function () { return hasIO ? 0 : 1; });
+    var stored = false;
+    try { stored = sessionStorage.getItem(KEY2) === "1"; } catch (x) {}
+    var autoOk = !reduce && !saveData && hasIO;
+    var auto = autoOk && !stored, pageReady = d.readyState === "complete", cur = -1, chosen = -1;
+    var done = function (f) {
+      var v = f.v;
+      if (!v || !f.loaded) return true;
+      try { return v.buffered.length > 0 && v.duration > 0 && v.buffered.end(v.buffered.length - 1) >= v.duration - 0.25; } catch (e) { return false; }
+    };
+    var stopLoading = function (f) {
+      if (!f.v || !f.loaded || done(f)) return;
+      f.v.pause(); f.v.removeAttribute("src"); try { f.v.load(); } catch (e) {}
+      f.loaded = false; f.scr.classList.remove("is-ready");
+    };
+    var setBtns = function () {
+      btns.forEach(function (b, i) {
+        if (!b) return;
+        var on = i === cur, name = b.getAttribute("data-name");
+        if (b.getAttribute("data-on") === String(on)) return;
+        b.setAttribute("data-on", String(on));
+        b.innerHTML = on ? PAUSE : PLAY;
+        b.setAttribute("aria-label", (on ? "Pause" : "Play") + " the " + name + " film");
+      });
+    };
+    var pick = function () {
+      if (chosen >= 0 && ratio[chosen] > 0.15) return chosen;
+      chosen = -1;
+      if (!auto) return -1;
+      var best = -1, br = 0.35;
+      ratio.forEach(function (r, i) { if (r > br) { br = r; best = i; } });
+      return best;
+    };
+    var sync = function () {
+      var next = (!d.hidden && pageReady) ? pick() : -1;
+      films.forEach(function (f, i) { if (i !== next) { f.pause(); stopLoading(f); } });
+      cur = next;
+      if (next >= 0) films[next].play();
+      setBtns();
+    };
+    films.forEach(function (f) { if (f.v) f.v.loop = true; });
+    btns.forEach(function (b, i) {
+      if (!b) return;
+      b.hidden = false;
+      b.addEventListener("click", function () {
+        if (i === cur) {
+          chosen = -1;
+          if (autoOk) { auto = false; try { sessionStorage.setItem(KEY2, "1"); } catch (x) {} }
+        } else {
+          chosen = i;
+          if (autoOk) { auto = true; try { sessionStorage.removeItem(KEY2); } catch (x) {} }
+        }
+        pageReady = true; sync();
+      });
+    });
+    setBtns();
+    if (hasIO) {
+      var io2 = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { var i = vis.indexOf(e.target); if (i >= 0) ratio[i] = e.isIntersecting ? e.intersectionRatio : 0; });
+        sync();
+      }, { threshold: [0, 0.15, 0.35, 0.5, 0.65, 0.8, 1] });
+      vis.forEach(function (v) { if (v) io2.observe(v); });
+    }
+    d.addEventListener("visibilitychange", sync);
+    if (!pageReady) w.addEventListener("load", function () { pageReady = true; setTimeout(sync, 120); }); else sync();
+  })();
+
+  /* Comparisons: one stage of fixed size, a switch chooses the state */
+  d.querySelectorAll("[data-cmp]").forEach(function (box) {
+    var btns = box.querySelectorAll(".cmp__switch button"), figs = box.querySelectorAll(".cmp__stage > figure"), live = box.querySelector("[data-cmp-live]");
+    var show = function (i, say) {
+      btns.forEach(function (b, k) { b.setAttribute("aria-pressed", k === i ? "true" : "false"); });
+      figs.forEach(function (f, k) { if (k === i) f.removeAttribute("hidden"); else f.setAttribute("hidden", ""); });
+      if (live && say) live.textContent = "Showing " + btns[i].textContent + ".";
+    };
+    btns.forEach(function (b, k) { b.addEventListener("click", function () { show(k, true); }); });
+    show(parseInt(box.getAttribute("data-cmp"), 10) || 0, false);
+  });
+
+  /* A view that can be switched to the structure behind it */
+  d.querySelectorAll("[data-toggle]").forEach(function (box) {
+    var b = box.querySelector(".toggle__btn"), lab = b.querySelector("span");
+    var t0 = lab.textContent, t1 = b.getAttribute("data-alt-label");
+    b.hidden = false;
+    b.addEventListener("click", function () {
+      var on = !box.classList.contains("is-alt");
+      box.classList.toggle("is-alt", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      lab.textContent = on ? t1 : t0;
+    });
+  });
+
+  /* Image viewer: click or tap, Escape or the close button, focus goes back to the image */
+  var viewer = d.querySelector(".viewer");
+  if (viewer && viewer.showModal) {
+    var vimg = viewer.querySelector("img"), vcap = viewer.querySelector(".viewer__cap"), opener = null;
+    d.querySelectorAll("a[data-zoom]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        opener = a;
+        var im = a.querySelector("img");
+        vimg.src = a.getAttribute("href");
+        vimg.alt = im ? im.alt : "";
+        vcap.textContent = a.getAttribute("data-cap") || "";
+        viewer.showModal();
+      });
+    });
+    viewer.querySelector("[data-close]").addEventListener("click", function () { viewer.close(); });
+    viewer.addEventListener("click", function (e) { if (e.target === viewer) viewer.close(); });
+    viewer.addEventListener("close", function () { vimg.removeAttribute("src"); if (opener) opener.focus(); });
+  }
+
+  /* Case study chapters: mark the chapter in view */
+  var rail = d.querySelector(".rail");
+  if (rail) {
+    var links = [].slice.call(rail.querySelectorAll("a"));
+    var secs = links.map(function (a) { return d.getElementById(a.getAttribute("href").slice(1)); });
+    var cur = -1, ticking = false;
+    var mark = function () {
+      ticking = false;
+      var y = w.innerHeight * 0.35, pick = 0;
+      secs.forEach(function (s, i) { if (s && s.getBoundingClientRect().top < y) pick = i; });
+      if (pick !== cur) {
+        cur = pick;
+        links.forEach(function (a, i) { if (i === pick) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+      }
+    };
+    w.addEventListener("scroll", function () { if (!ticking) { ticking = true; w.requestAnimationFrame(mark); } }, { passive: true });
+    mark();
+  }
+
+  /* Journey highlight: buttons dim the other customer group in a diagram */
+  d.querySelectorAll("[data-hl]").forEach(function (box) {
+    var sw = box.querySelector(".hl__switch"), live = box.querySelector("[data-hl-live]");
+    if (!sw) return;
+    var btns = [].slice.call(sw.querySelectorAll("button"));
+    sw.hidden = false;
+    btns.forEach(function (b) {
+      b.addEventListener("click", function () {
+        btns.forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        var k = b.getAttribute("data-hl-k");
+        if (k === "all") box.removeAttribute("data-hl-on"); else box.setAttribute("data-hl-on", k);
+        if (live) live.textContent = b.getAttribute("data-hl-say");
+      });
+    });
+  });
+
+  /* Coming back: the browser restores the scroll position; this puts the keyboard focus back on the project link used */
+  var KEY = "ir-return";
+  d.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest("a[id][href]") : null;
+    if (!a) return;
+    try { sessionStorage.setItem(KEY, location.pathname + "|" + a.id); } catch (x) {}
+  });
+  w.addEventListener("pageshow", function (e) {
+    var nav = w.performance && performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    if (!(e.persisted || (nav && nav.type === "back_forward"))) return;
+    var v = null;
+    try { v = sessionStorage.getItem(KEY); } catch (x) {}
+    if (!v) return;
+    var p = v.split("|"), el = p[0] === location.pathname ? d.getElementById(p[1]) : null;
+    if (el) el.focus({ preventScroll: true });
+  });
+
+  /* Showreel */
+  d.querySelectorAll(".reel").forEach(function (box) {
+    var v = box.querySelector("video"), b = box.querySelector(".btn");
+    if (!v || !b) return;
+    b.addEventListener("click", function () {
+      v.setAttribute("controls", ""); v.play(); box.classList.add("is-playing"); v.focus();
+    });
+  });
+
+  /* Client films in a dialog */
+  var dlg = d.querySelector(".player");
+  var clips = d.querySelectorAll(".clip");
+  if (dlg && clips.length && dlg.showModal) {
+    var pv = dlg.querySelector("video"), title = dlg.querySelector(".player__bar p"), idx = 0, op = null;
+    var load = function (i) {
+      idx = (i + clips.length) % clips.length;
+      var c = clips[idx];
+      pv.src = c.getAttribute("data-src");
+      title.textContent = c.getAttribute("data-title");
+      pv.play().catch(function () {});
+    };
+    clips.forEach(function (c, i) {
+      c.addEventListener("click", function () { op = c; dlg.showModal(); load(i); });
+    });
+    dlg.querySelector("[data-prev]").addEventListener("click", function () { load(idx - 1); });
+    dlg.querySelector("[data-next]").addEventListener("click", function () { load(idx + 1); });
+    dlg.querySelector("[data-close]").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("close", function () { pv.pause(); pv.removeAttribute("src"); pv.load(); if (op) op.focus(); });
+  } else {
+    clips.forEach(function (c) { c.addEventListener("click", function () { w.location.href = c.getAttribute("data-src"); }); });
+  }
+
+  /* Campaign videos play only while visible, never with reduced motion, and each has its own pause button */
+  var loops = d.querySelectorAll(".wall video");
+  var autoLoop = !reduce && !saveData && hasIO;
+  loops.forEach(function (v) {
+    var b = v.parentNode.querySelector(".wall__btn");
+    if (!b) return;
+    var name = b.getAttribute("aria-label").replace(/^Pause the /, "");
+    var setB = function (playing) {
+      b.textContent = playing ? "Pause" : "Play";
+      b.setAttribute("aria-label", (playing ? "Pause the " : "Play the ") + name);
+    };
+    v.addEventListener("play", function () { setB(true); });
+    v.addEventListener("pause", function () { setB(false); });
+    setB(false);
+    b.addEventListener("click", function () {
+      if (v.paused) { v.removeAttribute("data-stopped"); v.play().catch(function () {}); }
+      else { v.setAttribute("data-stopped", ""); v.pause(); }
+    });
+  });
+  if (loops.length && autoLoop) {
+    var vo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) { if (!e.target.hasAttribute("data-stopped")) e.target.play().catch(function () {}); }
+        else e.target.pause();
+      });
+    }, { threshold: 0.3 });
+    loops.forEach(function (v) { vo.observe(v); });
+  }
+
+  /* v11.10: two wire meshes breathe towards each other across the opening of the home page, drawn after the owner's
+     sketch of 17 Dec 2026 (an original drawing, not a copy of any site). The small sheet hangs in the top left corner:
+     its lower edge is a shallow bowl from the left edge up to the top edge. The large sheet fills the right side: its
+     edge falls from the top right and sweeps down to the left until it meets the bottom line. Both edges are clean arcs
+     with one smooth bend each (cubic Béziers fitted to the owner's strokes, the large one a little fuller so it sweeps
+     softly into the bottom line; owner, 18 Dec 2026: "az ív legyen lágyabb, gyönyörű ív"). Each sheet is
+     a grid of fine lines spanned between its curved edge and the sides it rests on (a Coons patch), drawn closer
+     together and a little darker towards the edge, so it reads as a sheet bending away. In one slow, even breath (9 s)
+     the small sheet grows out of its corner and the large one out of the bottom right corner, so the two edges come
+     towards each other and part again; they never touch. Every line stays a clean curve. One still frame with reduced
+     motion or data saving. It pauses while off screen or in a
+     hidden tab, draws at most 30 frames a second, and is decoration only (aria-hidden, no pointer events). */
+  var meshes = d.querySelectorAll("canvas.mesh");
+  if (meshes.length && meshes[0].getContext) (function () {
+    var cvs = [].slice.call(meshes), ctxs = cvs.map(function (c) { return c.getContext("2d"); }), still = reduce || saveData;
+    var W = 0, H = 0, dpr = 1, T = 2.25, raf = 0, prev = 0, last = 0, on = !hasIO, BR = 9, lay = null, CS = null, CL = null;
+    /* the two edges as cubic Béziers (start, two handles, end); x is a fraction of the opening's width, y of the height
+       of the drawing. The large edge leaves the top straight down and arrives at the bottom line along it. */
+    var SMALL = [[0, .2089], [.2031, .3921], [.3003, .4901], [.451, 0]];
+    var LARGE = [[.8616, 0], [.8616, .4935], [.6224, .7959], [.4879, .7959]];
+    var LAY = {   /* sy: how deep the small sheet's bowl reaches (of the height); lx: how much of the width the large sheet
+                     takes (narrower on mid sized screens, so its edge stays clear of the text); ly: the height at which its
+                     edge lands (1 = the bottom line; on phones it lands in the fade above the mission line, see main.css);
+                     n: lines per direction; a: ink of the lightest and darkest lines; k: how much each sheet grows */
+      wide:   {sy: 1, ly: 1, ns: 18, nl: 30, lw: .7, a: [.05, .3], k: [.16, .08]},
+      narrow: {sy: .55, ly: .6, lx: .85, ns: 14, nl: 22, lw: .55, a: [.045, .26], k: [.16, .08]}
+    };
+    function curve(P, fx, fy, ox, oy, n, t0) {   /* the Bézier P (scaled, then moved) from t0 to 1, resampled to n points evenly
+                                                    along it; t0 below 0 continues the arc smoothly beyond its start */
+      var Q = P.map(function (p) { return [ox + p[0] * fx, oy + p[1] * fy]; }), raw = [], L = [0], i, j, t, u, a, b, c, e;
+      for (i = 0; i <= 256; i++) {
+        t = t0 + (1 - t0) * i / 256; u = 1 - t; a = u * u * u; b = 3 * u * u * t; c = 3 * u * t * t; e = t * t * t;
+        raw.push([a * Q[0][0] + b * Q[1][0] + c * Q[2][0] + e * Q[3][0], a * Q[0][1] + b * Q[1][1] + c * Q[2][1] + e * Q[3][1]]);
+      }
+      for (i = 1; i < raw.length; i++) L.push(L[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+      var out = new Float32Array(2 * n);
+      for (i = 0, j = 0; i < n; i++) {
+        var s = L[L.length - 1] * i / (n - 1); while (j < L.length - 2 && L[j + 1] < s) j++;
+        var f = (s - L[j]) / (L[j + 1] - L[j] || 1);
+        out[2 * i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * f; out[2 * i + 1] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * f;
+      }
+      return out;
+    }
+    var o = [0, 0];
+    function at(C, u) {   /* point at u (0..1) along the curve, into o */
+      var m = C.length / 2 - 1, x = Math.max(0, Math.min(m, u * m)), k = Math.min(m - 1, x | 0), f = x - k;
+      o[0] = C[2 * k] + (C[2 * k + 2] - C[2 * k]) * f; o[1] = C[2 * k + 1] + (C[2 * k + 3] - C[2 * k + 1]) * f;
+    }
+    function shape() {   /* the two edges in canvas pixels for this size */
+      lay = (w.innerWidth || W) < 600 ? LAY.narrow : LAY.wide;   /* the same width as the phone fade in main.css */
+      var lx = lay.lx || Math.max(0.7, Math.min(1, 0.7 + 0.3 * (W - 704) / 608));
+      AY = H * lay.ly; XR = W * 1.25;
+      CS = curve(SMALL, W, H * lay.sy, 0, 0, 160, 0);
+      CL = curve(LARGE, W * lx, AY / .7959, W * (1 - lx), 0, 200, -0.12); plan();   /* the arc runs on above the top */
+    }
+    /* Each sheet is a Coons patch. Worked out for these sides it is short: the small sheet's point is
+       t * bowl(MU s) + s * bowl(1 - (1 - MU) t) - s t * bowl(MU), between the corner of the canvas, the top edge, the
+       left edge and the bowl; the large sheet's point lies between its edge at t and a straight right side outside the
+       canvas, (1 - s) * edge(t) + s * side(t). Both are grown from their own corner (ks, kl): the small one from the top
+       left, the large one from the right end of the line its edge lands on (AY). */
+    var ks = 1, kl = 1, MU = 0.42, XR = 0, AY = 0, ax = 0, ly = 0, mx = 0, my = 0, e0y = 0, e1y = 0, lines = [];
+    function ptSmall(s, t, out) {
+      at(CS, MU * s); var tx = o[0], ty = o[1];
+      at(CS, 1 - (1 - MU) * t);
+      out[0] = ks * (t * tx + s * o[0] - s * t * mx); out[1] = ks * (t * ty + s * o[1] - s * t * my);
+    }
+    function ptLarge(s, t, out) {
+      at(CL, t); var x = W + kl * (o[0] - W), y = AY + kl * (o[1] - AY);
+      out[0] = (1 - s) * x + s * XR; out[1] = (1 - s) * y + s * (e0y + t * (e1y - e0y));
+    }
+    function plan() {   /* which lines each sheet draws, and how dark: closer together and darker towards the edge */
+      var i, u, ns = lay.ns, nl = lay.nl, t0 = 0, t1 = 1, m = CL.length / 2;
+      lines = [[], []];
+      for (i = 1; i <= ns; i++) {
+        u = 1 - Math.pow(1 - i / ns, 1.45);
+        lines[1].push({d: 0, u: u, e: u}, {d: 1, u: u, e: u});
+      }
+      for (i = 0; i < m; i++) if (CL[2 * i + 1] < 0) t0 = i / (m - 1); else break;     /* the part of the edge inside the canvas */
+      for (i = m - 1; i >= 0; i--) if (CL[2 * i + 1] > AY) t1 = i / (m - 1); else break;
+      for (i = 0; i < nl; i++) { u = Math.pow(i / nl, 1.35); lines[0].push({d: 0, u: u, e: 1 - u}); }
+      for (i = 1; i < nl; i++) { u = t0 - 0.04 + (t1 - t0 + 0.08) * Math.pow(i / nl, 1.15); lines[0].push({d: 1, u: u, e: 0.42}); }
+    }
+    var pt = [0, 0];
+    function grid(ctx, list, f) {
+      var i, j, m = 72, L, s, t, v;
+      for (i = 0; i < list.length; i++) {
+        L = list[i]; ctx.beginPath();
+        for (j = 0; j <= m; j++) {
+          v = j / m; s = L.d ? v : L.u; t = L.d ? L.u : v;
+          f(s, t, pt); if (j) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]);
+        }
+        ctx.globalAlpha = lay.a[0] + (lay.a[1] - lay.a[0]) * Math.pow(L.e, 1.4); ctx.lineWidth = lay.lw * (0.8 + 0.4 * L.e); ctx.stroke();
+      }
+    }
+    function breath(t) { return 0.5 - 0.5 * Math.cos(6.2832 * t / BR); }   /* 0 apart, 1 closest; even and smooth */
+    function draw(t) {
+      var b = breath(t);
+      ks = 1 + lay.k[0] * (2 * b - 1); kl = 1 + lay.k[1] * (2 * b - 1);
+      ax = CS[CS.length - 2]; ly = CS[1]; at(CS, MU); mx = o[0]; my = o[1];
+      at(CL, 0); e0y = AY + kl * (o[1] - AY); at(CL, 1); e1y = AY + kl * (o[1] - AY);
+      for (var i = 0; i < ctxs.length && i < 2; i++) {
+        var ctx = ctxs[i]; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = "rgb(16,31,50)"; ctx.lineJoin = "round";
+        grid(ctx, lines[i], i ? ptSmall : ptLarge);
+        ctx.globalAlpha = 1;
+      }
+    }
+    function size() {
+      var r = cvs[0].getBoundingClientRect(); dpr = Math.min(w.devicePixelRatio || 1, 2); W = r.width; H = r.height;
+      cvs.forEach(function (c) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }); shape(); draw(T);
+    }
+    function frame(now) {
+      raf = 0; if (!on || d.hidden || still) { prev = 0; return; }
+      if (prev) T += Math.min(now - prev, 100) / 1000; prev = now;
+      if (now - last >= 33) { last = now; draw(T); }
+      raf = w.requestAnimationFrame(frame);
+    }
+    function go() { if (!raf && on && !d.hidden && !still) raf = w.requestAnimationFrame(frame); }
+    size();
+    if ("ResizeObserver" in w) new ResizeObserver(size).observe(cvs[0]); else w.addEventListener("resize", size);
+    if (hasIO) new IntersectionObserver(function (es) { on = es[es.length - 1].isIntersecting; go(); }).observe(cvs[0]);
+    d.addEventListener("visibilitychange", function () { prev = 0; go(); });
+    go();
+  })();
+})();

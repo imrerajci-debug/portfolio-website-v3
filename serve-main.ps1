@@ -13,6 +13,13 @@ $mime = @{
   ".webp" = "image/webp"
   ".md"   = "text/plain"
   ".mp4"  = "video/mp4"
+  ".css"  = "text/css"
+  ".js"   = "text/javascript"
+  ".avif" = "image/avif"
+  ".woff2" = "font/woff2"
+  ".pdf"  = "application/pdf"
+  ".xml"  = "application/xml"
+  ".txt"  = "text/plain"
 }
 
 while ($listener.IsListening) {
