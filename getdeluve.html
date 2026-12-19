@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -116 903 903'%3E%3Crect x='-120' y='-116' width='903' height='903' fill='%23F5F5F3'/%3E%3Cpath fill='%23101F32' d='M646.99,612.25l-137.85-169.15c-11.16-13.69-6.74-32.96,9.46-41.72,28.8-15.56,52.56-33.92,71.27-55.06,25.09-28.35,37.64-61.14,37.64-98.38,0-65.3-35.04-116.43-105.14-153.37-60.61-31.95-141.65-50.04-243.02-54.36-3.18-.14-5.93,2.43-5.93,5.62v589.52c0,3.09,2.51,5.59,5.6,5.57l74.61-.41c.89.02,1.67.11,2.58.11h266.09c7.79,0,14.48-1.85,20.12-5.59,5.62-3.72,8.44-8.16,8.44-13.32,0-2.86-1.3-6.01-3.89-9.45Z'/%3E%3Ccircle fill='%23E30613' cx='115.98' cy='139.73' r='101.54'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/Rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/main.css?v=11.15">
+<link rel="stylesheet" href="assets/css/main.css?v=12.1">
 <script>document.documentElement.classList.add('js')</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Work", "item": "https://imrerajci.com/#work"}, {"@type": "ListItem", "position": 2, "name": "getdeluve", "item": "https://imrerajci.com/getdeluve.html"}]}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "CreativeWork", "name": "getdeluve, UX case study", "author": {"@type": "Person", "name": "Imre Rajci"}, "dateModified": "2026-12-17", "about": "Dental practice search, UX research, usability testing, product design"}</script>
@@ -42,7 +42,7 @@
   <div class="gdhead__t">
     <h1 data-ptitle>getdeluve</h1>
     <p class="chead__lede">Making dental care and treatment prices easier to understand.</p>
-    <dl class="brief"><div><dt>Problem</dt><dd>Practice details are scattered, and a published price rarely says what it includes.</dd></div><div><dt>My role and team</dt><dd>Product Owner and UX/UI Designer since April 2026, working alone. I build it with a team of AI agents that I set up and coordinate.</dd></div><div><dt>What I did</dt><dd>16 interviews, 16 usability tests, the product rules and the interface.</dd></div><div><dt>Result</dt><dd>A working pilot. It has not launched, so there are no usage results yet.</dd></div></dl>
+    <dl class="brief"><div><dt>Problem</dt><dd>Practice details are scattered, and a published price rarely says what it includes.</dd></div><div><dt>My role and team</dt><dd>Product Owner and UX/UI Designer since April 2026, working alone. I build it with a team of AI agents that I set up and coordinate.</dd></div><div><dt>What I did</dt><dd>16 interviews and 16 usability tests with two separate groups, the product rules and the interface.</dd></div><div><dt>Result</dt><dd>A working pilot. Launch is planned for the end of January 2027, so there are no usage results yet.</dd></div></dl>
     <nav class="toc" aria-label="Chapters"><ol><li><a href="#overview"><span>01</span> Overview</a></li><li><a href="#research"><span>02</span> Research</a></li><li><a href="#approach"><span>03</span> Approach</a></li><li><a href="#decisions"><span>04</span> Decisions</a></li><li><a href="#system"><span>05</span> Design system</a></li><li><a href="#team"><span>06</span> AI team</a></li><li><a href="#outcome"><span>07</span> Outcome</a></li></ol></nav>
     <p class="cap" id="film-d">Working pilot, 18 Dec 2026, recorded in presentation mode. <span class="vh">A presentation recording of the working getdeluve pilot on a phone. Zürich is typed into the search field and suggestions appear below it. Then come the results list, the map with a practice preview, and the practice profile with opening hours, contact details and one treatment price.</span></p>
   </div>
@@ -71,7 +71,9 @@
     <h2 id="research-h">Completing a task is not the same as understanding it.</h2>
     <p class="ch__t">In the tests people found a price but not what it covered, and they read the match as fit with their own criteria.</p>
     <div class="ch__body">
-        <p>The interviews looked at how people search for a dentist today. The usability tests showed how they used the first build.</p>
+        <p>In 16 interviews I asked people about their last real search for a dentist. Two things kept coming up. They do not trust rankings a practice can pay for, and they piece the details of a practice together from several places.</p>
+        <p>The first finding became the rule that no practice can buy its position or its rating. The second became the core of the product, one profile that holds the practice details and the published prices with their source.</p>
+        <p>Later, 16 other people tested the first build on a phone.</p>
         <div class="nums">
           <div><strong>16</strong><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.3"/><path d="M3 20a6 6 0 0 1 12 0M15.5 4.9a3.3 3.3 0 0 1 0 6.3M17.5 14.2A6 6 0 0 1 21 20"/></svg>interviews about the last real search for a dentist</span></div>
           <div><strong>16</strong><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="m9.5 12.3 1.8 1.8 3.4-3.6"/></svg>moderated usability tests on a phone</span></div>
@@ -170,7 +172,7 @@
     <h2 id="team-h">A team of AI agents builds what I decide and design.</h2>
     <p class="ch__t">I set up the team in Claude Code and coordinate it. Every change is checked before it reaches the pilot.</p>
     <div class="ch__body">
-        <p>I decide the product rules, the UX and the priorities. I also design the interface the agents build from.</p>
+        <p>I decide the product rules, the UX and the priorities. I start with hand sketches and wireframes and write a specification. The agents build from that, and I refine the result with them directly in code.</p>
         <ul class="trio trio--4" aria-label="Agent roles">
           <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17M8 13l-2 2 2 2M16 13l2 2-2 2M13 12.5l-2 5"/></svg><b>Development</b><span>Front end and back end of the pilot.</span></li>
           <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><b>Data</b><span>Practice details, prices and their sources, collected and checked.</span></li>
@@ -196,7 +198,7 @@
     <p class="ch__t">A working pilot in ongoing development, and a clear list of what still has to be shown with users.</p>
     <div class="ch__body">
         <ul class="trio" aria-label="Where it stands">
-          <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17M8 13l-2 2 2 2M16 13l2 2-2 2M13 12.5l-2 5"/></svg><b>Built</b><ul class="pts pts--s" aria-label="Built"><li>Search by place or treatment</li><li>List and map</li><li>Practice profiles</li><li>Published prices with their source</li><li>Five interface languages</li></ul></li>
+          <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 8.5h17M8 13l-2 2 2 2M16 13l2 2-2 2M13 12.5l-2 5"/></svg><b>Built</b><ul class="pts" aria-label="Built"><li>Search by place or treatment</li><li>List and map</li><li>Practice profiles</li><li>Published prices with their source</li><li>Five interface languages</li></ul></li>
           <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.9v.1" stroke-width="2"/></svg><b>Not yet validated</b><span>The rating, the price labels and the shorter cards have not been tested with users.</span></li>
           <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3.5h6M10 3.5v5.8l-4.8 8.4A1.8 1.8 0 0 0 6.8 20.5h10.4a1.8 1.8 0 0 0 1.6-2.8L14 9.3V3.5"/><path d="M7.5 15h9"/></svg><b>Next</b><span>Next usability validation planned, with 5 to 6 participants.</span></li>
         </ul>
@@ -243,6 +245,6 @@
   </section>
   <div class="shell foot__row"><p>&copy; 2026 Imre Rajci <span aria-hidden="true">&middot;</span> <a href="privacy.html">Privacy</a></p></div>
 </footer>
-<script src="assets/js/main.js?v=11.15" defer></script>
+<script src="assets/js/main.js?v=12.1" defer></script>
 </body>
 </html>

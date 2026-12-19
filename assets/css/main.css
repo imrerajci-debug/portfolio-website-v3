@@ -191,6 +191,7 @@ main:focus{outline:none}
 .card__pp:hover{background:var(--ink)}
 .card__pp .ic{width:18px;height:18px}
 .card__pp:focus-visible{outline-color:var(--ink);outline-offset:3px}
+@media (max-width:1023px){.card__vis{position:static}.card__pp{right:6px;bottom:6px}}
 .card:hover{box-shadow:var(--shadow)}
 .card:hover .card__link .ic{transform:translateX(6px)}
 .card:hover .card__link span:first-child{border-bottom-color:var(--red-ink)}
@@ -204,6 +205,7 @@ main:focus{outline:none}
   .card__vis{padding:32px 32px 32px 0}
 }
 @media (max-width:1023px){
+  .card{grid-template-columns:minmax(0,1fr)}
   .card__txt{padding-bottom:8px}
   .card__vis{margin:0 16px 16px;aspect-ratio:4/3}
   .card--gd .card__vis{aspect-ratio:5/6}
@@ -232,7 +234,7 @@ main:focus{outline:none}
 .about2__txt{grid-column:1 / span 7}
 .about2__txt p{max-width:var(--measure)}
 .about2__txt p:first-child{font-size:var(--f-tease);line-height:var(--lh-tease);max-width:30em}
-.about2__txt p:first-child + p{margin-top:24px}.about2__txt p + p + p{margin-top:16px}
+.about2__txt > * + *{margin-top:24px}
 .about2__links{grid-column:9 / -1;align-self:start;border-top:1px solid var(--ink)}
 .about2__links li{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);min-height:64px;padding-block:8px}
 .about2__links a{display:inline-flex;align-items:center;gap:12px;min-height:44px;font-weight:430;text-decoration:none;min-width:0}
@@ -370,12 +372,9 @@ main:focus{outline:none}
 .trio li,.mods li,.nums span,.flow li{max-width:none}
 .pts{display:grid;gap:16px}
 .pts li{position:relative;padding-left:24px}
-.pts li::before{content:"";position:absolute;left:0;top:.8em;width:12px;height:1.5px;background:var(--ink)}
+.pts li::before{content:"";position:absolute;left:0;top:.8em;width:12px;height:0;border-top:2px solid var(--ink)}
 .pts b{font-weight:500}
-.pts--s{gap:8px}
-.pts--s li{color:var(--ink-2);font-size:var(--f-body);line-height:var(--lh-body)}
-.pts--s li::before{width:10px;background:var(--ink-2)}
-.trio .pts--s{margin-top:8px}
+.trio .pts{margin-top:8px}
 .fig__stage{display:grid;place-items:center;padding:32px 24px}
 @media (min-width:1024px){.fig__stage{padding:48px}}
 .fig__stage .screen{width:min(100%,300px)}
@@ -393,7 +392,7 @@ main:focus{outline:none}
 
 /* principles, findings and status: icon, title, one line */
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px var(--gap)}
-.trio li{border-top:1px solid var(--ink);padding-top:16px}
+.trio > li{border-top:1px solid var(--ink);padding-top:16px}
 .trio .ic{width:24px;height:24px;color:var(--ink)}
 .trio b{display:block;margin-top:16px;font-size:var(--f-body);font-weight:500;line-height:var(--lh-body)}
 .trio span{display:block;font-size:var(--f-body);line-height:var(--lh-body);color:var(--ink-2);max-width:var(--measure)}
@@ -403,7 +402,7 @@ main:focus{outline:none}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px var(--gap)}
 .nums div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:16px;border-top:1px solid var(--ink);padding-top:16px}
 .nums strong{font-size:var(--f-h2);line-height:var(--lh-hl);letter-spacing:-.025em;font-weight:600}
-.nums span{font-size:var(--f-body);line-height:var(--lh-body);color:var(--ink-2)}
+.nums span{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;font-size:var(--f-body);line-height:var(--lh-body);color:var(--ink-2)}
 .nums .ic{width:24px;height:24px;margin-bottom:8px;color:var(--ink)}
 @media (max-width:639px){.nums{grid-template-columns:1fr}}
 .quote{font-size:var(--f-body);line-height:var(--lh-body);max-width:var(--measure)}
@@ -473,7 +472,7 @@ main:focus{outline:none}
 /* one comparison pattern: a segmented switch over one stage of fixed size */
 .cmp{padding:24px}
 @media (min-width:1024px){.cmp{padding:48px}}
-.cmp__switch{display:flex;width:max-content;max-width:100%;margin:0 auto 24px;border:1px solid var(--line-2);border-radius:999px;padding:3px;background:var(--paper);overflow-x:auto}
+.cmp__switch{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 0;width:max-content;max-width:100%;margin:0 auto 24px;border:1px solid var(--line-2);border-radius:24px;padding:3px;background:var(--paper)}
 .cmp__switch button{min-height:40px;padding:8px 16px;border-radius:999px;font-size:var(--f-small);font-weight:430;color:var(--ink-2);white-space:nowrap;transition:color var(--t3) var(--ease),background var(--t3) var(--ease)}
 .cmp__switch button[aria-pressed="true"]{background:var(--ink);color:#fff}
 .cmp__stage{display:grid;justify-items:center}
@@ -486,6 +485,13 @@ main:focus{outline:none}
 html:not(.js) .cmp__switch{display:none}
 html:not(.js) .cmp__stage{grid-auto-flow:column;gap:24px}
 html:not(.js) .cmp__stage > figure{grid-area:auto}
+@media (min-width:1024px){
+  .cmp--all .cmp__switch{display:none}
+  .cmp--all .cmp__stage{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px var(--gap);align-items:start}
+  .cmp--all .cmp__stage > figure{grid-area:auto}
+  .cmp--all .cmp__stage > figure:nth-child(n+3){grid-column:1 / -1}
+  .cmp--all .web{margin-top:0}
+}
 
 /* v11: getdeluve design system, from the working pilot (tokens and real component states) */
 .ds__tokens{padding:24px}
@@ -615,7 +621,7 @@ html:not(.js) .toggle__base{position:relative;height:100%}
 .cvsec__b > .job:first-child{padding-top:16px}
 .job ul{margin-top:16px;display:grid;gap:8px}
 .job li{position:relative;padding-left:24px;color:var(--ink-2);max-width:var(--measure)}
-.job li::before{content:"";position:absolute;left:0;top:.8em;width:10px;height:1.5px;background:var(--ink-2)}
+.job li::before{content:"";position:absolute;left:0;top:.8em;width:10px;height:0;border-top:2px solid var(--ink-2)}
 .cvlist{max-width:var(--measure)}
 .cvlist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:16px 0;border-top:1px solid var(--line);color:var(--ink-2)}
 .cvlist li:first-child{border-top:0;padding-top:0}
@@ -623,9 +629,9 @@ html:not(.js) .toggle__base{position:relative;height:100%}
 .skills{display:grid;grid-template-columns:1fr 1fr;gap:48px var(--gap)}
 
 .skills p{margin-top:8px}
-.inl{display:flex;flex-wrap:wrap;gap:8px 0}
-.inl li{color:var(--ink-2)}
-.inl li:not(:last-child)::after{content:"\00B7";margin-inline:8px;color:var(--line-2)}
+.inl{display:flex;flex-wrap:wrap;gap:8px 0;margin-left:-20px;clip-path:inset(0 0 0 20px)}
+.inl li{padding-left:20px;text-indent:-20px;color:var(--ink-2)}
+.inl li::before{content:"\00B7";display:inline-block;width:20px;text-indent:0;text-align:center;color:var(--line-2)}
 @media (max-width:767px){.skills{grid-template-columns:1fr}.job__h{grid-template-columns:1fr}.cvlist li{grid-template-columns:1fr;gap:0}.cvlist small{white-space:normal}}
 
 /* ---------- simple pages ---------- */

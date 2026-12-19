@@ -195,16 +195,27 @@
     if (!pageReady) w.addEventListener("load", function () { pageReady = true; setTimeout(sync, 120); }); else sync();
   })();
 
-  /* Comparisons: one stage of fixed size, a switch chooses the state */
+  /* Comparisons: below 1024 px one stage of fixed size and a switch chooses the state; from 1024 px every state
+     shows side by side and the switch is not needed (v12.1) */
+  var wideCmp = w.matchMedia ? w.matchMedia("(min-width: 1024px)") : null;
   d.querySelectorAll("[data-cmp]").forEach(function (box) {
     var btns = box.querySelectorAll(".cmp__switch button"), figs = box.querySelectorAll(".cmp__stage > figure"), live = box.querySelector("[data-cmp-live]");
+    var cur = parseInt(box.getAttribute("data-cmp"), 10) || 0;
     var show = function (i, say) {
+      cur = i;
       btns.forEach(function (b, k) { b.setAttribute("aria-pressed", k === i ? "true" : "false"); });
+      if (box.classList.contains("cmp--all")) return;
       figs.forEach(function (f, k) { if (k === i) f.removeAttribute("hidden"); else f.setAttribute("hidden", ""); });
       if (live && say) live.textContent = "Showing " + btns[i].textContent + ".";
     };
+    var mode = function () {
+      var all = !!(wideCmp && wideCmp.matches);
+      box.classList.toggle("cmp--all", all);
+      if (all) figs.forEach(function (f) { f.removeAttribute("hidden"); }); else show(cur, false);
+    };
     btns.forEach(function (b, k) { b.addEventListener("click", function () { show(k, true); }); });
-    show(parseInt(box.getAttribute("data-cmp"), 10) || 0, false);
+    mode();
+    if (wideCmp) { if (wideCmp.addEventListener) wideCmp.addEventListener("change", mode); else if (wideCmp.addListener) wideCmp.addListener(mode); }
   });
 
   /* A view that can be switched to the structure behind it */
