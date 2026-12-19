@@ -749,3 +749,7 @@ html:not(.js) .toggle__base{position:relative;height:100%}
   .job,.skills > div,.cvlist li{break-inside:avoid}
   .cv > div[style]{display:none}
 }
+
+/* v12.2: figures with a desktop layout (from 768 px) and a phone layout (below) */
+.fig .only-m{display:none}
+@media (max-width:767px){.fig .only-d{display:none}.fig .only-m{display:block}}
