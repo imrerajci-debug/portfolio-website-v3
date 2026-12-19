@@ -144,8 +144,9 @@ main:focus{outline:none}
 .cta:hover span:first-child{border-bottom-color:var(--red-ink)}
 
 /* ---------- home: the personal opening, separate from the work ---------- */
-.open{position:relative;overflow:hidden;padding-top:48px;padding-bottom:var(--sec-a)}
-@media (min-width:1024px){.open{padding-top:64px}}
+/* v13: a shorter hero (the owner's brief of 19 Dec 2026), so the first project and its link reach the first screen */
+.open{position:relative;overflow:hidden;padding-top:32px;padding-bottom:32px}
+@media (min-width:768px){.open{padding-top:40px;padding-bottom:48px}}
 .open__in{position:relative;z-index:1}
 /* v11.9: two fine wire meshes behind the opening, drawn by main.js on two canvases after the owner's sketch of 17 Dec 2026:
    a small sheet hanging in the top left corner and a large one on the right whose edge sweeps down to the bottom line. They
@@ -153,10 +154,11 @@ main:focus{outline:none}
 .mesh{position:absolute;top:0;left:50%;width:min(100% - 2*var(--pad),var(--max));height:100%;transform:translateX(-50%);pointer-events:none}
 @media (max-width:599.98px){.mesh{-webkit-mask-image:linear-gradient(180deg,#000 38%,transparent 58%);mask-image:linear-gradient(180deg,#000 38%,transparent 58%)}}
 /* v11.6 opening after the owner's reference: a lighter headline, and getdeluve underlined in the logo red (owner's choice, 17 Dec 2026) */
-.open__h{max-width:17em;font-weight:430;letter-spacing:-.035em}
+.open__h{max-width:17em;font-size:min(var(--f-h1),10.6vw);font-weight:430;letter-spacing:-.035em;text-wrap:balance}   /* two lines on phones down to 320 px */
 .open__a{color:inherit;text-decoration:underline;text-decoration-color:var(--brand-red);text-decoration-thickness:max(1.5px,.03em);text-underline-offset:.26em;text-decoration-skip-ink:none}
 .open__a:hover{text-decoration-thickness:max(2.5px,.05em)}
-.open__p{margin-top:16px;font-size:var(--f-tease);line-height:var(--lh-tease);color:var(--ink-2);max-width:30em}
+.open__p{margin-top:16px;font-size:var(--f-tease);line-height:var(--lh-tease);color:var(--ink-2);max-width:30em;text-wrap:balance}
+@media (max-width:767px){.open__p{font-size:18px}}   /* v13: three lines on phones instead of four */
 .ln{display:block;overflow:hidden;padding-bottom:.09em;margin-bottom:-.09em}
 .ln > span{display:block}
 @media (prefers-reduced-motion:no-preference){
@@ -167,7 +169,7 @@ main:focus{outline:none}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 
 /* ---------- home: three project cards, one under the other; each card is one link ---------- */
-.work{border-top:1px solid var(--line);padding-top:var(--sec-b);padding-bottom:var(--sec)}
+.work{border-top:1px solid var(--line);padding-top:24px;padding-bottom:var(--sec)}
 .work__k{margin-bottom:16px}
 .cards{display:grid;gap:24px}
 @media (min-width:1024px){.cards{gap:32px}}
@@ -175,14 +177,19 @@ main:focus{outline:none}
 .card--gd{background:var(--gd)}.card--gb{background:var(--gb)}.card--hz{background:var(--hz)}
 .card__txt{display:flex;flex-direction:column;align-items:flex-start;padding:24px}
 @media (min-width:768px){.card__txt{padding:32px}}
-@media (min-width:1280px){.card__txt{padding:48px}}
+@media (min-width:1280px){.card__txt{padding:40px}}
+@media (min-width:1440px){.card__txt{padding:48px}}
 /* v11.4 card text after the owner's reference: a small capital label, one large light sentence, quieter body text, the link */
 .card__name{font-size:var(--f-label);line-height:var(--lh-label);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
-.card__res{margin-top:32px;font-size:var(--f-h2);line-height:var(--lh-hl);font-weight:300;letter-spacing:-.03em;max-width:13em;text-wrap:balance}
+/* v13: the same levels on every card, name, what the product is, one large sentence, the evidence, the role, the link */
+.card__what{margin-top:8px;font-size:var(--f-body);line-height:var(--lh-body);color:var(--ink);max-width:26em}
+.card__res{margin-top:24px;font-size:var(--f-h2);line-height:var(--lh-hl);font-weight:300;letter-spacing:-.03em;max-width:13em;text-wrap:balance}
 .card__meta{margin-top:24px;font-size:var(--f-body);line-height:var(--lh-body);color:var(--ink-2);max-width:26em}
 .card__src{margin-top:8px;font-size:var(--f-label);line-height:var(--lh-label);color:var(--ink-2);max-width:30em}
-.card__link{margin-top:32px}
-@media (min-width:1024px){.cards{grid-auto-rows:1fr}.card__res{margin-top:48px}.card__meta{margin-top:48px}.card__link{margin-top:40px}}   /* 1fr rows: all three cards as tall as the tallest */
+.card__facts{margin-top:24px;font-size:var(--f-body);line-height:var(--lh-body);font-weight:430;color:var(--ink);max-width:26em}
+.card__link{margin-top:24px}
+@media (min-width:1024px){.cards{grid-auto-rows:1fr}}
+.card__txt .card__facts + .card__meta{margin-top:4px}   /* 1fr rows: all three cards as tall as the tallest */
 .card__link::after{content:"";position:absolute;inset:0;z-index:1;border-radius:var(--r-panel)}
 .card__vis{position:relative;display:grid;place-items:center;container-type:size;min-height:0}
 .card__vis .dev{width:min(88cqw,calc(84cqh * var(--arn)))}
@@ -201,7 +208,7 @@ main:focus{outline:none}
 }
 @media (min-width:1024px){
   .card{grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:clamp(440px,38vw,680px)}
-  .card__txt{justify-content:center}
+  .card__txt{justify-content:flex-start}   /* v13: text from the top, so the link sits higher */
   .card__vis{padding:32px 32px 32px 0}
 }
 @media (max-width:1023px){
@@ -210,6 +217,7 @@ main:focus{outline:none}
   .card__vis{margin:0 16px 16px;aspect-ratio:4/3}
   .card--gd .card__vis{aspect-ratio:5/6}
 }
+@media (max-width:399.98px){.card__txt{padding:20px 20px 8px}}   /* v13: small phones keep the product line on one line */
 .morework{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px;margin-top:64px;padding-top:24px;border-top:1px solid var(--line)}
 .morework .cta{font-size:var(--f-tease)}
 .morework__what{font-size:var(--f-small);color:var(--ink-2)}
@@ -753,3 +761,9 @@ html:not(.js) .toggle__base{position:relative;height:100%}
 /* v12.2: figures with a desktop layout (from 768 px) and a phone layout (below) */
 .fig .only-m{display:none}
 @media (max-width:767px){.fig .only-d{display:none}.fig .only-m{display:block}}
+
+/* v13: an open question under a decision, written as a hypothesis for the next usability test */
+.dec__q{margin-top:24px;padding:20px 24px;border-radius:var(--r);background:var(--field);max-width:calc(var(--measure) + 48px)}
+.dec__qk{font:500 var(--f-label)/var(--lh-label) var(--sans);color:var(--ink)}
+.dec__q p + p{margin-top:8px}
+.dec__q p + p + p{margin-top:16px}
