@@ -62,8 +62,11 @@
   var PLAY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>';
   var av1 = false;
   try { av1 = d.createElement("video").canPlayType('video/mp4; codecs="av01.0.05M.08"') === "probably"; } catch (e) { av1 = false; }
+  /* v16: a film with data-src-m shows the 16:10 film on portrait tablets (768 to 1023 px, the card stacked) and from 1280 px,
+     the 4:5 film on phones and from 1024 to 1279 px (v16.1) */
+  var wideFilm = w.matchMedia ? w.matchMedia("(min-width: 768px) and (max-width: 1023.98px), (min-width: 1280px)") : null;
   var Film = function (root) {
-    var scr = root.querySelector(".dev__scr");
+    var scr = root.querySelector(".dev__scr, .wk__film");
     this.scr = scr; this.v = scr ? scr.querySelector("video") : null; this.loaded = false;
     var self = this;
     if (this.v) {
@@ -75,19 +78,20 @@
     if (this.v) this.v.addEventListener("error", function () { self.failed = true; }, true);
   };
   Film.prototype.src = function () {
-    var v = this.v, ws = (v.getAttribute("data-w") || "").split(" ").map(Number).filter(Boolean);
+    var v = this.v, m = v.hasAttribute("data-src-m") && !(wideFilm && wideFilm.matches);
+    var ws = (v.getAttribute(m ? "data-w-m" : "data-w") || "").split(" ").map(Number).filter(Boolean);
     var px = this.scr.getBoundingClientRect().width * (w.devicePixelRatio || 1), pick = ws[ws.length - 1];
     for (var i = 0; i < ws.length; i++) { if (ws[i] >= px - 1) { pick = ws[i]; break; } }   // never upscale a film
-    return v.getAttribute("data-src") + "-" + pick + (av1 && v.hasAttribute("data-av1") ? ".av1" : "") + ".mp4";
+    return v.getAttribute(m ? "data-src-m" : "data-src") + "-" + pick + (av1 && v.hasAttribute("data-av1") ? ".av1" : "") + ".mp4";
   };
   Film.prototype.load = function () {
     if (this.loaded || !this.v) return;
     this.loaded = true; this.v.src = this.src(); this.v.preload = "auto";
   };
-  Film.prototype.play = function () {
+  Film.prototype.play = function (fail) {
     if (!this.v) return;
     this.load();
-    var p = this.v.play(); if (p && p.catch) p.catch(function () {});
+    var p = this.v.play(); if (p && p.catch) p.catch(function (e) { if (fail) fail(e && e.name); });
   };
   Film.prototype.pause = function () { if (this.v && !this.v.paused) this.v.pause(); };
   Film.prototype.rewind = function () {
@@ -126,7 +130,7 @@
   if (cards.length) (function () {
     var KEY2 = "ir-films-paused";
     var films = cards.map(function (c) { return new Film(c); });
-    var vis = cards.map(function (c) { return c.querySelector(".card__vis"); });
+    var vis = cards.map(function (c) { return c.querySelector(".card__vis, .wk__vis"); });
     var btns = cards.map(function (c) { return c.querySelector(".card__pp"); });
     var ratio = cards.map(function () { return hasIO ? 0 : 1; });
     var stored = false;
@@ -146,7 +150,7 @@
     var setBtns = function () {
       btns.forEach(function (b, i) {
         if (!b) return;
-        var on = i === cur, name = b.getAttribute("data-name");
+        var on = i === cur && !!films[i].v && !films[i].v.paused, name = b.getAttribute("data-name");
         if (b.getAttribute("data-on") === String(on)) return;
         b.setAttribute("data-on", String(on));
         b.innerHTML = on ? PAUSE : PLAY;
@@ -158,26 +162,45 @@
       chosen = -1;
       if (!auto) return -1;
       var best = -1, br = 0.35;
-      ratio.forEach(function (r, i) { if (r > br) { br = r; best = i; } });
+      ratio.forEach(function (r, i) { if (r > br && !films[i].failed) { br = r; best = i; } });
       return best;
     };
+    /* v16.1: a film the browser does not let start by itself shows Play and stops loading, and no film starts by itself
+       for the rest of this page view (nothing is stored); a film that does not load is skipped until its button is pressed */
+    var refuse = function (i, why) {
+      if (why === "AbortError" || i !== cur) return;              // interrupted by a pause or a new source: nothing went wrong
+      if (why === "NotAllowedError") auto = false; else films[i].failed = true;
+      if (chosen === i) chosen = -1;
+      sync();
+    };
     var sync = function () {
-      var next = (!d.hidden && pageReady) ? pick() : -1;
-      films.forEach(function (f, i) { if (i !== next) { f.pause(); stopLoading(f); } });
+      if (d.hidden) { films.forEach(function (f) { f.pause(); }); return; }   // a hidden tab only pauses, nothing is fetched again
+      var next = pageReady ? pick() : -1;
+      films.forEach(function (f, i) {
+        if (i === next) return;
+        var handover = i === cur && !!f.v && !f.v.paused && (next >= 0 || ratio[i] === 0);
+        f.pause(); stopLoading(f);
+        if (handover && f.loaded) { f.rewind(); f.scr.classList.remove("is-ready"); }   // back on screen it starts from its first frame, the poster
+      });
       cur = next;
-      if (next >= 0) films[next].play();
+      if (next >= 0) films[next].play(function (why) { refuse(next, why); });
       setBtns();
     };
-    films.forEach(function (f) { if (f.v) f.v.loop = true; });
+    films.forEach(function (f, i) {
+      if (!f.v) return;
+      f.v.loop = true;
+      f.v.addEventListener("play", setBtns); f.v.addEventListener("pause", setBtns);
+      f.v.addEventListener("error", function () { refuse(i, "error"); }, true);
+    });
     btns.forEach(function (b, i) {
       if (!b) return;
       b.hidden = false;
       b.addEventListener("click", function () {
-        if (i === cur) {
+        if (i === cur && !films[i].v.paused) {
           chosen = -1;
           if (autoOk) { auto = false; try { sessionStorage.setItem(KEY2, "1"); } catch (x) {} }
         } else {
-          chosen = i;
+          chosen = i; films[i].failed = false;
           if (autoOk) { auto = true; try { sessionStorage.removeItem(KEY2); } catch (x) {} }
         }
         pageReady = true; sync();
@@ -192,6 +215,16 @@
       vis.forEach(function (v) { if (v) io2.observe(v); });
     }
     d.addEventListener("visibilitychange", sync);
+    /* v16: crossing 1280 px swaps the 4:5 and the 16:10 film; a loaded film starts again in the other format */
+    var swap = function () {
+      films.forEach(function (f) {
+        if (!f.v || !f.loaded || !f.v.hasAttribute("data-src-m")) return;
+        f.v.pause(); f.v.removeAttribute("src"); try { f.v.load(); } catch (e) {}
+        f.loaded = false; f.scr.classList.remove("is-ready");
+      });
+      sync();
+    };
+    if (wideFilm) { if (wideFilm.addEventListener) wideFilm.addEventListener("change", swap); else if (wideFilm.addListener) wideFilm.addListener(swap); }
     if (!pageReady) w.addEventListener("load", function () { pageReady = true; setTimeout(sync, 120); }); else sync();
   })();
 
@@ -249,6 +282,46 @@
     viewer.querySelector("[data-close]").addEventListener("click", function () { viewer.close(); });
     viewer.addEventListener("click", function (e) { if (e.target === viewer) viewer.close(); });
     viewer.addEventListener("close", function () { vimg.removeAttribute("src"); if (opener) opener.focus(); });
+  }
+
+  /* Touch screens (v14 case study): the enlarge badge shows for a moment when an image first comes into view, so it
+     never stays on top of the screenshot */
+  if (w.matchMedia && w.matchMedia("(hover: none)").matches && "IntersectionObserver" in w) {
+    var hint = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var a = e.target;
+        hint.unobserve(a);
+        a.classList.add("is-hint");
+        setTimeout(function () { a.classList.remove("is-hint"); }, 2400);
+      });
+    }, { threshold: 0.6 });
+    d.querySelectorAll(".gx a[data-zoom]").forEach(function (a) { hint.observe(a); });
+  }
+
+  /* Goldbach (v15.1): on phones the larger view of a wide screenshot fits the screen height, never above its own size,
+     and pans sideways; a tall one fits the width and scrolls. Only for the viewer marked viewer--pan, below 768 px. */
+  if (viewer && viewer.showModal && viewer.classList.contains("viewer--pan") && w.matchMedia) {
+    var panQ = w.matchMedia("(max-width: 767px)"), panBox = viewer.querySelector(".viewer__pan");
+    var panFit = function () {
+      vimg.style.width = ""; vimg.style.height = "";
+      viewer.classList.remove("is-wide", "is-tall");
+      if (!panQ.matches || !panBox || !vimg.naturalWidth) return;
+      var cssw = parseFloat(opener && opener.getAttribute("data-cssw")) || vimg.naturalWidth / 2;
+      var cssh = vimg.naturalHeight * cssw / vimg.naturalWidth;
+      if (vimg.naturalWidth >= vimg.naturalHeight) {
+        vimg.style.height = Math.round(Math.min(panBox.clientHeight, cssh)) + "px";
+        vimg.style.width = "auto";
+        viewer.classList.add("is-wide");
+      } else {
+        vimg.style.width = Math.round(Math.min(panBox.clientWidth, cssw)) + "px";
+        vimg.style.height = "auto";
+        viewer.classList.add("is-tall");
+      }
+      panBox.scrollLeft = 0; panBox.scrollTop = 0;
+    };
+    vimg.addEventListener("load", panFit);
+    w.addEventListener("resize", function () { if (viewer.open) panFit(); });
   }
 
   /* Case study chapters: mark the chapter in view */
