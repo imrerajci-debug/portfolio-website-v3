@@ -62,11 +62,13 @@
   var PLAY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></svg>';
   var av1 = false;
   try { av1 = d.createElement("video").canPlayType('video/mp4; codecs="av01.0.05M.08"') === "probably"; } catch (e) { av1 = false; }
+  var webm = false;   /* v18: a film marked data-webm also comes as a smaller AV1 file in WebM */
+  try { webm = d.createElement("video").canPlayType('video/webm; codecs="av01.0.09M.08"') === "probably"; } catch (e) { webm = false; }
   /* v16: a film with data-src-m shows the 16:10 film on portrait tablets (768 to 1023 px, the card stacked) and from 1280 px,
      the 4:5 film on phones and from 1024 to 1279 px (v16.1) */
   var wideFilm = w.matchMedia ? w.matchMedia("(min-width: 768px) and (max-width: 1023.98px), (min-width: 1280px)") : null;
   var Film = function (root) {
-    var scr = root.querySelector(".dev__scr, .wk__film");
+    var scr = root.querySelector(".dev__scr, .wk__film, .hzf__scr");
     this.scr = scr; this.v = scr ? scr.querySelector("video") : null; this.loaded = false;
     var self = this;
     if (this.v) {
@@ -75,14 +77,23 @@
     }
     this.dur = this.v ? parseFloat(this.v.getAttribute("data-dur")) || 15 : 15;
     this.failed = false;
-    if (this.v) this.v.addEventListener("error", function () { self.failed = true; }, true);
+    this.mp4 = false; this.want = false; this.fail = null;
+    if (this.v) this.v.addEventListener("error", function (e) {
+      if (!self.v.error || self.toMp4()) { e.stopImmediatePropagation(); return; }   // an old event, or the MP4 takes over
+      self.failed = true;
+    }, true);
   };
   Film.prototype.src = function () {
-    var v = this.v, m = v.hasAttribute("data-src-m") && !(wideFilm && wideFilm.matches);
+    var v = this.v, own = v.getAttribute("data-mq"), mq = own && w.matchMedia ? w.matchMedia(own) : wideFilm, m = v.hasAttribute("data-src-m") && !(mq && mq.matches);
     var ws = (v.getAttribute(m ? "data-w-m" : "data-w") || "").split(" ").map(Number).filter(Boolean);
     var px = this.scr.getBoundingClientRect().width * (w.devicePixelRatio || 1), pick = ws[ws.length - 1];
     for (var i = 0; i < ws.length; i++) { if (ws[i] >= px - 1) { pick = ws[i]; break; } }   // never upscale a film
-    return v.getAttribute(m ? "data-src-m" : "data-src") + "-" + pick + (av1 && v.hasAttribute("data-av1") ? ".av1" : "") + ".mp4";
+    return v.getAttribute(m ? "data-src-m" : "data-src") + "-" + pick + (webm && !this.mp4 && v.hasAttribute("data-webm") ? ".webm" : (av1 && v.hasAttribute("data-av1") ? ".av1" : "") + ".mp4");
+  };
+  Film.prototype.toMp4 = function () {   /* v18: when a WebM does not play after all, the MP4 takes over */
+    if (this.mp4 || !/\.webm$/.test(this.v.getAttribute("src") || "")) return false;
+    this.mp4 = true; this.loaded = false; if (this.want) this.play(this.fail);
+    return true;
   };
   Film.prototype.load = function () {
     if (this.loaded || !this.v) return;
@@ -90,10 +101,15 @@
   };
   Film.prototype.play = function (fail) {
     if (!this.v) return;
-    this.load();
-    var p = this.v.play(); if (p && p.catch) p.catch(function (e) { if (fail) fail(e && e.name); });
+    this.want = true; this.fail = fail; this.load();
+    var self = this, s = this.v.getAttribute("src"), p = this.v.play();
+    if (p && p.catch) p.catch(function (e) {
+      if (s !== self.v.getAttribute("src")) return;                                  // about a source that has been replaced since
+      if (e && e.name === "NotSupportedError" && self.toMp4()) return;
+      if (fail) fail(e && e.name);
+    });
   };
-  Film.prototype.pause = function () { if (this.v && !this.v.paused) this.v.pause(); };
+  Film.prototype.pause = function () { this.want = false; if (this.v && !this.v.paused) this.v.pause(); };
   Film.prototype.rewind = function () {
     if (!this.v || !this.loaded) return;
     try { this.v.currentTime = 0; } catch (e) {}
@@ -119,6 +135,12 @@
     btn.addEventListener("click", function () { wanted = f.v.paused; pageReady = true; sync(); });
     if (hasIO) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; sync(); }, { threshold: 0.2 }).observe(box);
     d.addEventListener("visibilitychange", sync);
+    /* v18: a film with its own phone composition changes over when the screen crosses that width */
+    var own = f.v.getAttribute("data-mq"), mq = own && w.matchMedia ? w.matchMedia(own) : null, swap = function () {
+      if (!f.loaded) return;
+      f.v.pause(); f.scr.classList.remove("is-ready"); f.loaded = false; f.v.removeAttribute("src"); f.v.load(); sync();
+    };
+    if (mq) { if (mq.addEventListener) mq.addEventListener("change", swap); else if (mq.addListener) mq.addListener(swap); }
     if (!pageReady) w.addEventListener("load", function () { pageReady = true; setTimeout(sync, 150); }); else sync();
   });
 
@@ -284,7 +306,7 @@
     viewer.addEventListener("close", function () { vimg.removeAttribute("src"); if (opener) opener.focus(); });
   }
 
-  /* Touch screens (v14 case study): the enlarge badge shows for a moment when an image first comes into view, so it
+  /* Touch screens (every page since v34): the enlarge badge shows for a moment when an image first comes into view, so it
      never stays on top of the screenshot */
   if (w.matchMedia && w.matchMedia("(hover: none)").matches && "IntersectionObserver" in w) {
     var hint = new IntersectionObserver(function (es) {
@@ -296,7 +318,7 @@
         setTimeout(function () { a.classList.remove("is-hint"); }, 2400);
       });
     }, { threshold: 0.6 });
-    d.querySelectorAll(".gx a[data-zoom]").forEach(function (a) { hint.observe(a); });
+    d.querySelectorAll("a[data-zoom]").forEach(function (a) { hint.observe(a); });
   }
 
   /* Goldbach (v15.1): on phones the larger view of a wide screenshot fits the screen height, never above its own size,
@@ -437,140 +459,147 @@
     loops.forEach(function (v) { vo.observe(v); });
   }
 
-  /* v11.14 and v11.15: two arched wire nets breathe across the opening of the home page and sway a little in space.
-     v11.14 (owner, 18 Dec 2026, after v11.13 had made a square grid of them: "miért csináltál négyzeteket belőle? Annak
-     íves hálóknak kéne lennie"): each net is built on the owner's arc of v11.10, the edge that falls from the top right
-     and sweeps softly into the bottom line: arcs that shrink from that edge towards the bottom right corner, crossed by
-     lines running into the corner. The net is bent both ways like a shell, so every line stays a curve from every side.
-     The small net is the same net at less than half the size, turned through its middle into the top left corner.
-     v11.15 (owner: "A ket vege mindkettonek mindig legyen kifadeelve", then "A lelegzo mozgas maradjon meg / Ami az
-     elejen volt", and the shape should change only a little): both ends of each net always fade out along the arc, and
-     every line fades out before the edges of the drawing, so no line ends in a hard cut. Both nets breathe as at the
-     beginning (v11.10): in one slow, even breath (9 s) the small net grows out of its corner and the large one out of
-     the bottom right corner, so the two come towards each other and part again; they never touch. Instead of turning
-     all the way round, each net only sways a little in space (about 20 degrees either way around its upright axis over
-     27 s, leaning slightly, in perspective), so its shape changes only a little. Nearer lines are a little darker. One
-     still frame (the arc, mid breath) with reduced motion or data saving. It pauses while off screen or in a hidden
-     tab, draws at most 30 frames a second, and is decoration only (aria-hidden, no pointer events). An original
-     drawing. */
-  var meshes = d.querySelectorAll("canvas.mesh");
-  if (meshes.length && meshes[0].getContext) (function () {
-    var cvs = [].slice.call(meshes), ctxs = cvs.map(function (c) { return c.getContext("2d"); }), still = reduce || saveData;
-    var W = 0, H = 0, dpr = 1, T = 0, raf = 0, prev = 0, last = 0, on = !hasIO, lay = null;
-    var PS = 27, SW = .35, M = 56, RMIN = .3, BZ = .2, WZ = -.3;   /* seconds per sway, how far it sways (radians), points
-                                                                      per line, size of the innermost arc, bend across and
-                                                                      along the arcs (of the height, U) */
-    var BR = 9, BS = 1, BL = 1;   /* seconds per breath; how far the small and the large net have grown just now */
-    var FE = .3, EF = .12, ED = 0, TOL = .012;   /* how much of each end of the arc fades out; how far from the edges of
-                                                    the drawing the lines fade out (of its shorter side); the ink step of
-                                                    these fades (fine enough not to show) */
-    /* the owner's edge as a cubic Bézier (start, two handles, end); x is a fraction of the opening's width, y of the height
-       of the drawing. It leaves the top straight down and arrives at the bottom line along it. */
-    var EDGE = [[.8616, 0], [.8616, .4935], [.6224, .7959], [.4879, .7959]];
-    var LAY = {   /* ly: the height at which the edge lands (1 = the bottom line; on phones it lands in the fade above the
-                     mission line, see main.css); lx: how much of the width the net takes (narrower on mid sized screens,
-                     so its edge stays clear of the text); u: on phones the height the net is drawn to is at most this
-                     many widths (the text runs longer on narrow phones and makes the canvas taller, the net keeps its
-                     proportions); n: lines each way; a: ink of the lightest and darkest lines; k: size of the small net;
-                     b: how much the small and the large net grow and shrink in a breath */
-      wide:   {ly: 1, n: 30, lw: .7, a: [.05, .3], k: .4, b: [.16, .08]},
-      narrow: {ly: .6, lx: .85, u: 1.25, n: 16, lw: .55, a: [.045, .26], k: .45, b: [.16, .08]}
+  /* v20: the shape and the window of the project cards move a little against the page while it scrolls. Browsers with scroll driven animations do
+     this in the stylesheet; for the others the same values are set here, only for cards on the screen, and never with reduced motion */
+  var stages = [].slice.call(d.querySelectorAll(".wk__stage"));
+  if (stages.length && hasIO && !reduce && !(w.CSS && CSS.supports && CSS.supports("animation-timeline: view()"))) (function () {
+    var parts = [], raf = 0, pad = 0, seen = stages.map(function () { return false; });
+    var measure = function () {
+      parts.forEach(function (p) { p.e.style.translate = ""; }); parts = []; pad = parseFloat(getComputedStyle(d.documentElement).scrollPaddingTop) || 0;   /* view() counts from below the header, too */
+      stages.forEach(function (s, i) {
+        var u = s.offsetHeight / parseFloat(getComputedStyle(s).getPropertyValue("--h"));   /* pixels per unit of the stage */
+        var c = s.parentNode, shift = c.getBoundingClientRect().top, top = 0, n = c; while (n) { top += n.offsetTop; n = n.offsetParent; }   /* where the card lies, whether it has faded up yet or not */
+        [].forEach.call(s.querySelectorAll(".wk__net, .wk__win"), function (e) {
+          var r = e.getBoundingClientRect(); if (r.height) parts.push({ e: e, i: i, top: top + r.top - shift, h: r.height, d: (e.classList.contains("wk__win") ? -24 : 22) * u });
+        });
+      });
+      draw();
     };
-    function curve(P, fx, fy, ox, oy, n, t0) {   /* the Bézier P (scaled, then moved) from t0 to 1, resampled to n points evenly
-                                                    along it; t0 below 0 continues the arc smoothly beyond its start */
-      var Q = P.map(function (p) { return [ox + p[0] * fx, oy + p[1] * fy]; }), raw = [], L = [0], i, j, t, u, a, b, c, e;
-      for (i = 0; i <= 256; i++) {
-        t = t0 + (1 - t0) * i / 256; u = 1 - t; a = u * u * u; b = 3 * u * u * t; c = 3 * u * t * t; e = t * t * t;
-        raw.push([a * Q[0][0] + b * Q[1][0] + c * Q[2][0] + e * Q[3][0], a * Q[0][1] + b * Q[1][1] + c * Q[2][1] + e * Q[3][1]]);
+    var draw = function () {
+      raf = 0; var y = w.scrollY, vh = w.innerHeight;
+      parts.forEach(function (p) { if (seen[p.i]) p.e.style.translate = "0 " + (p.d * (2 * Math.max(0, Math.min(1, (y + vh - p.top) / (vh - pad + p.h))) - 1)).toFixed(2) + "px"; });
+    };
+    var ask = function () { if (!raf && seen.indexOf(true) >= 0) raf = w.requestAnimationFrame(draw); };
+    var io3 = new IntersectionObserver(function (es) { es.forEach(function (e) { seen[stages.indexOf(e.target)] = e.isIntersecting; }); ask(); }, { rootMargin: "15% 0px" });
+    stages.forEach(function (s) { io3.observe(s); });
+    w.addEventListener("scroll", ask, { passive: true }); w.addEventListener("resize", measure); w.addEventListener("load", measure);
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(measure);
+    if ("ResizeObserver" in w) { var ro = new ResizeObserver(measure); [].forEach.call(d.querySelectorAll(".wk__net"), function (c) { ro.observe(c); }); }   /* the shapes get their size when the card comes near */
+    measure();
+  })();
+
+  /* v22: behind the window of each project card stands a simple shape of the same fine lines as the net of the opening: a sphere, an hourglass and a ring
+     (23 Dec 2026, the owner's wish). An original drawing: every shape is a profile turned around its axis, lines along the profile and lines around it,
+     seen in perspective; near lines are darker, far lines show through. It turns a little while the page scrolls, runs out softly and rests. One still
+     drawing with reduced motion or data saving; drawn only near the screen; decoration only (aria-hidden, no pointer events). */
+  var nets = [].slice.call(d.querySelectorAll("canvas.wk__net"));
+  if (nets.length && nets[0].getContext) (function () {
+    var still = reduce || saveData, TAU = Math.PI * 2, D = 4.2, A0 = 0.035, A1 = 0.155, STEP = 12, raf = 0, prev = 0, last = 0;
+    var wide = w.matchMedia("(min-width:1280px)"), mid = w.matchMedia("(min-width:600px)");
+    /* p: from v (-1 to 1 along the profile) to radius and height; along: number of lines along the profile, around: number of lines around the axis, v:
+       their places; at: middle on the stage in its units (0, 0 is the window's top left corner), size, two tilts, and the paper that just holds the
+       shape (left, top, right, bottom); on phones, where all three start at the text's left edge, from 600 px, from 1280 px. Each shape stands whole
+       inside the card and keeps clear of the texts */
+    var S = {
+      sphere: { along: 36, around: 17, p: function (v) { var a = v * Math.PI / 2; return [Math.cos(a), Math.sin(a)]; }, v: function (j) { return -1 + (j + 1) / 9; },
+        end: function (i) { return i % 6 && i % 2 ? 0.78 : 0.89; },   /* like the lines of a globe, they stop before the pole */
+        at: [[68, 18, 97, 0.5, 0.5, -36, -86, 172, 122], [24, 48, 92, 0.5, 0.5, -75, -51, 123, 147], [-4, 76, 130, 0.5, 0.5, -142, -62, 134, 214]] },
+      hourglass: { along: 32, around: 15, p: function (v) { return [0.22 * Math.sqrt(1 + 6.6 * v * v), 1.1 * v]; }, v: function (j) { return -1 + j / 7; },
+        at: [[105, -8, 104, 0.6, 1.2, -36, -97, 232, 105], [12, 88, 106, 0.45, 0.25, -92, -50, 97, 228], [-10, 105, 128, 0.42, 0.22, -131, -62, 90, 271]] },
+      ring: { along: 60, around: 12, p: function (v) { var a = v * Math.PI; return [0.8 + 0.2 * Math.cos(a), 0.2 * Math.sin(a)]; }, v: function (j) { return -1 + j / 6; },
+        at: [[118, 53, 147, 1, -0.3, -37, -96, 265, 176], [84, 126, 176, 1, -0.35, -101, -52, 258, 274], [31, 148, 204, 1, -0.35, -183, -58, 232, 319]] }
+    };
+    var X = new Float32Array(97), Y = new Float32Array(97), A = new Float32Array(97);
+    var list = nets.map(function (c) {
+      var s = S[c.getAttribute("data-shape")], L = [], i, j, q, e;
+      for (i = 0; i < s.along; i++) { e = s.end ? s.end(i) : 1; q = []; for (j = 0; j <= 44; j++) q.push(s.p((-1 + j / 22) * e)); L.push({ a: i * TAU / s.along, q: q }); }
+      for (j = 0; j < s.around; j++) L.push({ r: s.p(s.v(j)) });
+      return { c: c, x: c.getContext("2d"), box: c.closest(".wk__stage"), at: s.at, L: L, on: false, a: null, W: 0 };
+    });
+    function draw(o) {
+      var g = o.g, x = o.x, sc = g[2] * o.u, cx = (g[0] - g[5]) * o.u, cy = (g[1] - g[6]) * o.u, a = o.a || 0;
+      var sa = Math.sin(g[3]), ca = Math.cos(g[3]), sg = Math.sin(g[4]), cg = Math.cos(g[4]);
+      x.setTransform(o.dpr, 0, 0, o.dpr, 0, 0); x.clearRect(0, 0, o.W, o.H); x.lineWidth = 0.7;
+      function put(n, px, py, pz) {
+        var y1 = py * ca - pz * sa, z = py * sa + pz * ca, f = D / (D - z) * sc;
+        X[n] = cx + (px * cg - y1 * sg) * f; Y[n] = cy + (px * sg + y1 * cg) * f; A[n] = Math.round((A0 + (A1 - A0) * Math.max(0, Math.min(1, (z + 1) / 2))) / A1 * STEP);
       }
-      for (i = 1; i < raw.length; i++) L.push(L[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
-      var out = new Float32Array(2 * n);
-      for (i = 0, j = 0; i < n; i++) {
-        var s = L[L.length - 1] * i / (n - 1); while (j < L.length - 2 && L[j + 1] < s) j++;
-        var f = (s - L[j]) / (L[j + 1] - L[j] || 1);
-        out[2 * i] = raw[j][0] + (raw[j + 1][0] - raw[j][0]) * f; out[2 * i + 1] = raw[j][1] + (raw[j + 1][1] - raw[j][1]) * f;
-      }
-      return out;
-    }
-    var o = [0, 0];
-    function at(C, u) {   /* point at u (0..1) along the curve, into o */
-      var m = C.length / 2 - 1, x = Math.max(0, Math.min(m, u * m)), k = Math.min(m - 1, x | 0), f = x - k;
-      o[0] = C[2 * k] + (C[2 * k + 2] - C[2 * k]) * f; o[1] = C[2 * k + 1] + (C[2 * k + 3] - C[2 * k + 1]) * f;
-    }
-    var U = 0, AY = 0, AX = 0, CY = 0, lines = [], px, py, pz, qx, qy, qz, fa;
-    function fade(t) {   /* 0 at both ends of the arc, 1 from FE inwards, softly */
-      var a = Math.max(0, Math.min(1, t / FE, (1 - t) / FE)); return a * a * (3 - 2 * a);
-    }
-    function edge(X, Y) {   /* 0 on the edges of the drawing, 1 from ED inwards, softly */
-      var a = Math.max(0, Math.min(1, X / ED, (W - X) / ED, Y / ED, (H - Y) / ED)); return a * a * (3 - 2 * a);
-    }
-    function shape() {   /* the net at rest, in canvas pixels for this size, and the middle it turns around */
-      lay = (w.innerWidth || W) < 600 ? LAY.narrow : LAY.wide;   /* the same width as the phone fade in main.css */
-      var lx = lay.lx || Math.max(0.7, Math.min(1, 0.7 + 0.3 * (W - 704) / 608)), n = lay.n, i, j, k = 0, m, s, t, r, v;
-      var t0 = 0, t1 = 1, sx = 0, sy = 0, c = 0, CE;
-      U = lay.u ? Math.min(H, W * lay.u) : H; AY = U * lay.ly; ED = EF * Math.min(W, H);
-      CE = curve(EDGE, W * lx, AY / .7959, W * (1 - lx), 0, 200, -0.12); m = CE.length / 2;
-      for (i = 0; i < m; i++) if (CE[2 * i + 1] < 0) t0 = i / (m - 1); else break;     /* the part of the edge inside the canvas */
-      for (i = m - 1; i >= 0; i--) if (CE[2 * i + 1] > AY) t1 = i / (m - 1); else break;
-      lines = [];
-      for (i = 0; i < n; i++) { s = Math.pow(i / (n - 1), 1.35); lines.push({d: 0, u: s, e: 1 - s}); }   /* arcs, closer and darker near the edge */
-      for (i = 0; i < n; i++) lines.push({d: 1, u: i / (n - 1), e: .42});                               /* lines into the corner */
-      px = new Float32Array(lines.length * M); py = new Float32Array(lines.length * M); pz = new Float32Array(lines.length * M);
-      qx = new Float32Array(lines.length * M); qy = new Float32Array(lines.length * M); qz = new Float32Array(lines.length * M);
-      fa = new Float32Array(lines.length * M);
-      for (i = 0; i < lines.length; i++) for (j = 0; j < M; j++, k++) {
-        v = j / (M - 1); s = lines[i].d ? v : lines[i].u; t = lines[i].d ? lines[i].u : v;   /* s from the edge to the corner, t along the edge */
-        at(CE, t0 + (t1 - t0) * t); r = 1 - (1 - RMIN) * s;
-        px[k] = W + r * (o[0] - W); py[k] = AY + r * (o[1] - AY);
-        pz[k] = U * (BZ * Math.sin(Math.PI * s) + WZ * Math.sin(Math.PI * t)); fa[k] = fade(t);
-        if (px[k] >= 0 && px[k] <= W && py[k] >= 0 && py[k] <= AY) { sx += px[k]; sy += py[k]; c++; }
-      }
-      AX = c ? sx / c : W * .8; CY = c ? sy / c : AY / 2;
-    }
-    function turn(t) {   /* sways the net to time t and projects it in perspective */
-      var th = SW * Math.sin(6.2832 * t / PS), ph = .2 + .06 * Math.sin(3.1416 * t / PS), D = 1.8 * W;
-      var c1 = Math.cos(th), s1 = Math.sin(th), c2 = Math.cos(ph), s2 = Math.sin(ph);
-      for (var k = 0; k < px.length; k++) {
-        var x = px[k] - AX, y = py[k] - CY, z = pz[k];
-        var x1 = x * c1 - z * s1, z1 = x * s1 + z * c1;      /* around the upright axis */
-        var y2 = y * c2 - z1 * s2, z2 = y * s2 + z1 * c2;    /* leaning back */
-        var f = D / (D - z2);
-        qx[k] = AX + x1 * f; qy[k] = CY + y2 * f; qz[k] = z2;
-      }
-    }
-    function net(ctx, small) {   /* each line in pieces of equal ink: whole where it does not fade, in fine steps where it does */
-      var a0 = lay.a[0], a1 = lay.a[1], kk = lay.k, dz = .6 * U, i, j, k, X, Y, pX = 0, pY = 0, g, pg = 0, zs, e, A, q, n, l;
-      for (i = 0; i < lines.length; i++) {
-        for (j = 0, k = i * M, zs = 0; j < M; j++, k++) zs += qz[k];
-        e = Math.max(0, Math.min(1, .5 + zs / M / dz));   /* 0 far, 1 near */
-        A = a0 + (a1 - a0) * Math.pow(lines[i].e, 1.4) * (.7 + .6 * e); q = Math.ceil(A / TOL);
-        ctx.lineWidth = lay.lw * (.8 + .4 * lines[i].e); l = -1;
-        for (j = 0, k = i * M; j < M; j++, k++) {
-          X = qx[k]; Y = qy[k];
-          if (small) { X = kk * BS * (W - X); Y = kk * BS * (AY - Y); }   /* turned through its middle into the top left */
-          else { X = W + BL * (X - W); Y = AY + BL * (Y - AY); }          /* each grows out of its corner as it breathes */
-          g = fa[k] * edge(X, Y);   /* how much of the line's ink this point keeps */
-          if (j) {
-            n = Math.round((pg + g) * .5 * q);   /* ink step of this piece */
-            if (n !== l) { if (l > 0) { ctx.globalAlpha = A * l / q; ctx.stroke(); } l = n; ctx.beginPath(); ctx.moveTo(pX, pY); }
-            ctx.lineTo(X, Y);
-          }
-          pX = X; pY = Y; pg = g;
+      o.L.forEach(function (l) {
+        var n = 0, i, j, c, s;
+        if (l.q) { c = Math.cos(l.a + a); s = Math.sin(l.a + a); for (; n < l.q.length; n++) put(n, l.q[n][0] * c, l.q[n][1], l.q[n][0] * s); }
+        else for (; n < 97; n++) put(n, l.r[0] * Math.cos(n * TAU / 96), l.r[1], l.r[0] * Math.sin(n * TAU / 96));
+        for (i = 0; i < n - 1; i = j) {   /* one line, in pieces of equal ink */
+          x.beginPath(); x.moveTo(X[i], Y[i]); j = i;
+          do { j++; x.lineTo(X[j], Y[j]); } while (j < n - 1 && A[j] === A[i]);
+          x.strokeStyle = "rgba(16,31,50," + (A[i] / STEP * A1).toFixed(3) + ")"; x.stroke();
         }
-        if (l > 0) { ctx.globalAlpha = A * l / q; ctx.stroke(); }
-      }
+      });
     }
+    function size(o) {
+      var g = o.g = o.at[wide.matches ? 2 : mid.matches ? 1 : 0], c = o.c, un = function (v) { return "calc(" + v + "*var(--u))"; };
+      o.u = o.box.offsetHeight / parseFloat(getComputedStyle(o.box).getPropertyValue("--h")); o.dpr = Math.min(w.devicePixelRatio || 1, mid.matches ? 2 : 3);
+      c.style.left = un(g[5]); c.style.top = un(g[6]); c.style.width = un(g[7] - g[5]); c.style.height = un(g[8] - g[6]);
+      g = c.getBoundingClientRect(); o.W = g.width; o.H = g.height;
+      c.width = Math.round(o.W * o.dpr); c.height = Math.round(o.H * o.dpr); draw(o);
+    }
+    /* how far the shape should have turned here: 70 degrees on the way of the card through the window */
+    function aim(o) { var r = o.box.getBoundingClientRect(); return 1.22 * Math.max(0, Math.min(1, (w.innerHeight - r.top) / (w.innerHeight + r.height))); }
+    function frame(now) {
+      var dt = prev ? Math.min(now - prev, 60) / 1000 : 0.016, more = false, due = now - last >= 33; raf = 0; prev = now; if (due) last = now;
+      list.forEach(function (o) { if (!o.on || !o.W) return; var a = aim(o) - o.a; if (Math.abs(a) > 0.002) { o.a += a * (1 - Math.exp(-dt / 0.75)); o.old = more = true; } if (o.old && due) { o.old = false; draw(o); } else if (o.old) more = true; });
+      if (more) raf = w.requestAnimationFrame(frame); else prev = 0;
+    }
+    function go() { if (!raf && !still) raf = w.requestAnimationFrame(frame); }
+    function near(o) { if (!o.W) { if (!still) o.a = aim(o) - 0.5; size(o); if ("ResizeObserver" in w) new ResizeObserver(function () { var r = o.c.getBoundingClientRect(); if (Math.abs(r.width - o.W) + Math.abs(r.height - o.H) > 0.2 || o.g !== o.at[wide.matches ? 2 : mid.matches ? 1 : 0]) size(o); }).observe(o.box); } }
+    if (hasIO) { var io4 = new IntersectionObserver(function (es) { es.forEach(function (e) { var o = list[nets.indexOf(e.target.querySelector("canvas"))]; o.on = e.isIntersecting; if (o.on) near(o); }); go(); }, { rootMargin: "10% 0px" }); list.forEach(function (o) { io4.observe(o.box); }); }
+    else list.forEach(function (o) { o.on = true; near(o); });
+    w.addEventListener("scroll", go, { passive: true }); if (!("ResizeObserver" in w)) w.addEventListener("resize", function () { list.forEach(function (o) { if (o.W) size(o); }); });
+    go();
+  })();
+
+  /* v22: the second net of the home page is back (v11.1 of 17 Dec 2026, at the owner's wish), framed by the hairlines under the header and above the
+     work. An original drawing: a large sheet of fine lines (a saddle surface with a slow wave) seen in perspective, fading out towards the text. Sheet,
+     lines, ink and motion are those of that day, only its place and, on tablets, its size follow today's opening, so that the sweep comes down beside
+     the text and runs out under it. One still frame with reduced motion or data saving. It pauses while off screen or in a hidden tab, draws at most 30 frames a second, and is
+     decoration only (aria-hidden, no pointer events). */
+  var mesh = d.querySelector("canvas.mesh");
+  if (mesh && mesh.getContext) (function () {
+    var ctx = mesh.getContext("2d"), still = reduce || saveData, text = d.querySelector(".open__p .ln > span"), end = 0;
+    var W = 0, H = 0, dpr = 1, T = 7.5, raf = 0, prev = 0, last = 0, on = !hasIO;
+    var P = {   /* the sheet sweeps down from the top right corner; phones show it larger behind the headline */
+      wide: {n: 52, ext: 1.7, k: 0.9, wave: 0.07, ax: -1.05, ay: 0.42, az: 0.55, D: 4.2, fy: -1, lw: 0.75, a0: 0.06, a1: 0.19},
+      narrow: {n: 40, ext: 1.7, k: 0.9, wave: 0.07, ax: -1.05, ay: 0.42, az: 0.55, D: 4.2, fy: -1, lw: 0.6, a0: 0.06, a1: 0.2}
+    };
+    var X = new Float32Array(52 * 52), Y = new Float32Array(52 * 52), Z = new Float32Array(52 * 52);
     function draw(t) {
-      var b = Math.sin(6.2832 * t / BR);   /* the breath: 0 at the start, 1 closest, -1 furthest apart; even and smooth */
-      BS = 1 + lay.b[0] * b; BL = 1 + lay.b[1] * b; turn(t);
-      for (var i = 0; i < ctxs.length && i < 2; i++) {
-        var ctx = ctxs[i]; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
-        ctx.strokeStyle = "rgb(16,31,50)"; ctx.lineJoin = "round"; net(ctx, i === 1); ctx.globalAlpha = 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      var small = W < 600, q = small ? P.narrow : P.wide, n = q.n, sc = small ? 0.95 * W : Math.max(0.34 * W, Math.min(0.9 * H, 0.93 * W - end)), cx = small ? W : Math.max(0.78 * W, Math.min(0.93 * W, end + sc)), cy = small ? 0.137 * W : H - 0.012 * W - 0.19 * sc;
+      var ax = q.ax + 0.04 * Math.sin(t * 0.08), ay = q.ay + 0.07 * Math.sin(t * 0.05), az = q.az + 0.03 * Math.sin(t * 0.06);
+      var sa = Math.sin(ax), ca = Math.cos(ax), sb = Math.sin(ay), cb = Math.cos(ay), sg = Math.sin(az), cg = Math.cos(az);
+      for (var i = 0; i < n; i++) {
+        var u = -1 + 2 * i / (n - 1);
+        for (var j = 0; j < n; j++) {
+          var v = -1 + 2 * j / (n - 1), k = i * n + j;
+          var x = q.ext * u, y = q.ext * v, z = q.k * (u * u - v * v) + q.wave * Math.sin(2.4 * u + 0.5 * t) * Math.cos(1.8 * v - 0.4 * t);
+          var y1 = y * ca - z * sa, z1 = y * sa + z * ca, x2 = x * cb + z1 * sb, z2 = z1 * cb - x * sb;
+          var f = q.D / (q.D - z2);
+          X[k] = cx + (x2 * cg - y1 * sg) * sc * f; Y[k] = cy + q.fy * (x2 * sg + y1 * cg) * sc * f; Z[k] = z2;
+        }
       }
+      ctx.lineWidth = q.lw;
+      function stroke(k0, step) {
+        var zs = 0; ctx.beginPath(); ctx.moveTo(X[k0], Y[k0]);
+        for (var m = 0; m < n; m++) { var k = k0 + m * step; if (m) ctx.lineTo(X[k], Y[k]); zs += Z[k]; }
+        var a = q.a0 + (q.a1 - q.a0) * Math.max(0, Math.min(1, (zs / n + 1.4) / 2.8));
+        ctx.strokeStyle = "rgba(16,31,50," + a.toFixed(3) + ")"; ctx.stroke();
+      }
+      for (var p = 0; p < n; p++) stroke(p * n, 1);
+      for (var r = 0; r < n; r++) stroke(r, n);
     }
     function size() {
-      var r = cvs[0].getBoundingClientRect(); dpr = Math.min(w.devicePixelRatio || 1, 2); W = r.width; H = r.height;
-      cvs.forEach(function (c) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }); shape(); draw(T);
+      var b = mesh.getBoundingClientRect(); W = b.width; H = b.height; dpr = Math.min(w.devicePixelRatio || 1, W < 600 ? 3 : 2); end = 0.5 * W;
+      if (text && text.firstChild) { var g = d.createRange(); g.selectNodeContents(text.firstChild); end = 0; [].forEach.call(g.getClientRects(), function (r) { end = Math.max(end, r.right - b.left); }); }   /* where the text ends */
+      mesh.width = Math.round(W * dpr); mesh.height = Math.round(H * dpr); draw(T);
     }
     function frame(now) {
       raf = 0; if (!on || d.hidden || still) { prev = 0; return; }
@@ -580,9 +609,15 @@
     }
     function go() { if (!raf && on && !d.hidden && !still) raf = w.requestAnimationFrame(frame); }
     size();
-    if ("ResizeObserver" in w) new ResizeObserver(size).observe(cvs[0]); else w.addEventListener("resize", size);
-    if (hasIO) new IntersectionObserver(function (es) { on = es[es.length - 1].isIntersecting; go(); }).observe(cvs[0]);
+    if ("ResizeObserver" in w) new ResizeObserver(size).observe(mesh); else w.addEventListener("resize", size);
+    if (hasIO) new IntersectionObserver(function (es) { on = es[es.length - 1].isIntersecting; go(); }).observe(mesh);
     d.addEventListener("visibilitychange", function () { prev = 0; go(); });
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(size);
     go();
   })();
+  /* v28: the row of key figures takes the keyboard focus only while it moves sideways */
+  [].forEach.call(d.querySelectorAll(".ap__fig"), function (f) {
+    function s() { if (f.scrollWidth > f.clientWidth + 1) f.setAttribute("tabindex", "0"); else f.removeAttribute("tabindex"); }
+    s(); w.addEventListener("resize", s); if (d.fonts && d.fonts.ready) d.fonts.ready.then(s);
+  });
 })();
